@@ -1,0 +1,99 @@
+name: Push to Google Apps Script
+
+# Manual only. Pushes Code.gs and the HTML pages to the Apps Script project
+# named by the chosen environment's APPS_SCRIPT_ID secret, using clasp.
+# See APPS_SCRIPT_SETUP.md for the one-time setup.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "GitHub environment holding the secrets (use a TEST copy first)"
+        type: choice
+        options: [apps-script-test, apps-script-production]
+        default: apps-script-test
+      create_version:
+        description: "Create a new Apps Script version after pushing"
+        type: boolean
+        default: true
+      deployment_id:
+        description: "Optional: existing Web App deployment ID to point at the new version (leave empty to skip)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-script-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check secrets
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$APPS_SCRIPT_ID" ]; then
+            echo "::error::Set CLASPRC_JSON and APPS_SCRIPT_ID in the '${{ inputs.environment }}' environment. See APPS_SCRIPT_SETUP.md."
+            exit 1
+          fi
+
+      - name: Syntax check
+        run: |
+          node -e "new Function(require('fs').readFileSync('Code.gs','utf8')); console.log('Code.gs parses')"
+
+      - name: Install clasp
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Write clasp credentials
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"."}' "$APPS_SCRIPT_ID" > .clasp.json
+
+      - name: Keep the project's existing manifest
+        # The repo does not track appsscript.json (timezone/scopes come from the
+        # live project), so pull it from the target project before pushing.
+        run: |
+          mkdir -p "$RUNNER_TEMP/remote"
+          cd "$RUNNER_TEMP/remote"
+          printf '{"scriptId":"%s","rootDir":"."}' "$APPS_SCRIPT_ID" > .clasp.json
+          clasp pull
+          cp appsscript.json "$GITHUB_WORKSPACE/appsscript.json"
+          echo "Remote files before push:"; ls -1
+
+      - name: Push source
+        run: |
+          clasp status
+          clasp push --force
+
+      - name: Create version
+        if: ${{ inputs.create_version || inputs.deployment_id != '' }}
+        id: version
+        run: |
+          out=$(clasp version "GitHub ${GITHUB_SHA::7} (run ${GITHUB_RUN_NUMBER})")
+          echo "$out"
+          num=$(echo "$out" | grep -oE '[0-9]+' | tail -1)
+          echo "number=$num" >> "$GITHUB_OUTPUT"
+
+      - name: Update deployment
+        if: ${{ inputs.deployment_id != '' }}
+        env:
+          DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --versionNumber "$VERSION" --description "GitHub ${GITHUB_SHA::7}"
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f ~/.clasprc.json .clasp.json

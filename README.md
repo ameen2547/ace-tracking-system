@@ -7,6 +7,7 @@ This bundle maps the supplied source exports into Google Apps Script filenames a
 ## Files
 
 - `Code.gs` — backend, routing, Sheet access and server functions
+- `ace_tailwind.html` — CSS กลางที่คอมไพล์จาก Tailwind (สร้างด้วย `tools/tailwind/build.sh` ห้ามแก้มือ)
 - `auth_gate.html` — shared required login gate and sidebar navigation for standalone dashboard routes.
 - `KPI_Targets_import.tsv` — supplied September and October 2026 VJ diamond targets, arranged for the `KPI_Targets` sheet.
 - `moshi.html` — default main dashboard
@@ -18,6 +19,7 @@ This bundle maps the supplied source exports into Google Apps Script filenames a
 - `kpi_vj_data.html` — VJ/team KPI (`?page=kpi_vj` or `M`)
 - `KPI_data.html` — KPI target dashboard (`?page=kpi_data` or `kpi`)
 - `HOW_TO_INSTALL_MOBILE.md` — วิธีเพิ่มทางลัด ACE Tracking ลงหน้าจอ Android/iPhone
+- `APPS_SCRIPT_SETUP.md` — วิธีเชื่อม repo กับ Apps Script และส่งโค้ดขึ้นด้วย GitHub Actions + clasp
 
 ## KPI target data source
 
@@ -41,6 +43,14 @@ Admin sessions use a token stored in Apps Script `CacheService` for up to six ho
 
 The main Dashboard and standalone report pages have sidebars that collapse on desktop and open as a drawer on mobile. Navigation between routes validates the existing cached session and does not ask for credentials again while it remains valid.
 
+## Month-end forecast (KPI page)
+
+`getKPIDashboardData` now returns `pace` (`daysInMonth`, `elapsedDays`, `remainingDays`, `isComplete`) and, for each VJ and for the team summary, `forecast`, `forecastPct`, `requiredPerDay` and `forecastStatus` (`achieved`, `on_track`, `close` (90-99%), `at_risk`, `no_target`, `no_data`). The forecast is linear: current total ÷ elapsed days × days in month. Elapsed days is the last day that has any score, capped at today for the current month; past months count as complete. Because today's column may still be filling in, the forecast for the current month can read slightly low until the day's data is complete.
+
+## Excel exports
+
+Report previews that use the shared exporter (KPI, VJ bonus, MC and others built on `openACEReportTablePreview_`) now write numeric cells such as `12,345 💎`, `฿1,500` or `45.5%` as real numbers, and add a total row for columns whose values are all numbers (rank, tier and percentage columns are not totalled). Codes that start with `0` stay as text.
+
 ## Routes
 
 - Main dashboard: deployment URL without a `page` parameter
@@ -56,7 +66,7 @@ The main Dashboard and standalone report pages have sidebars that collapse on de
 ## Remaining checks before production
 
 - Admin passcodes are stored as plaintext by this configuration. Limit `Admin_Users` and spreadsheet access to trusted administrators; consider reverting to one-way password hashing before production use.
-- Login rate limiting and account lockout are not implemented; deployment access settings must still limit who can reach the Web App.
+- Login throttling is per username only (5 failed attempts in 15 minutes locks that username for 15 minutes). Apps Script cannot see client IP addresses, so deployment access settings must still limit who can reach the Web App.
 - Complete sheet schemas, write behavior, deployment settings and KPI/bonus business rules still require validation against a copied workbook and the live Apps Script project. The read-only `KPI_Targets` tab header and data shape were verified on 2026-11-02.
 - Static JavaScript parsing and route checks pass. No live Google Sheets, browser functional, or deployment test has been performed.
 
@@ -163,3 +173,42 @@ See `ACE_SYSTEM_AUDIT.md` for the audit, issue evidence and handoff plan.
 - PDF ส่วนกลางกำหนดขนาดกระดาษ A4 พร้อมระยะขอบคงที่ ปรับขนาด viewport ให้ตรงกับพื้นที่พิมพ์ และบังคับตาราง/ข้อความยาวให้ตัดบรรทัดภายในหน้ากระดาษ
 - PDF จากสรุปรายเดือน/รายสัปดาห์และตารางสรุปยอด ใช้ตัวส่งออก A4 ส่วนกลางด้วย เพื่อให้การตัดบรรทัดและระยะขอบสม่ำเสมอ
 - การเปลี่ยนแปลงนี้ยังไม่ได้ตรวจบนอุปกรณ์จริงหรือ deploy ไป Apps Script; แหล่งข้อมูล รูป TikTok และสิทธิ์ Sheet ยังคงตามระบบเดิม
+
+## ล็อกอินผิดหลายครั้งและการซ่อน error ภายใน (2026-12-10)
+
+- ล็อกอินผิด 5 ครั้งภายใน 15 นาทีสำหรับชื่อผู้ใช้เดียวกัน ระบบจะพักการเข้าสู่ระบบของชื่อนั้น 15 นาที (แม้กรอกรหัสถูกก็เข้าไม่ได้จนกว่าจะหมดเวลา) และเตือนเมื่อเหลือ 2 ครั้ง เข้าสู่ระบบสำเร็จจะล้างตัวนับ
+- ตัวนับเก็บใน `CacheService` โดยใช้ SHA-256 ของชื่อผู้ใช้เป็น key และบันทึกเหตุการณ์ใน `System_Logs` ด้วยสถานะ `FAILED` / `BLOCKED`
+- ข้อจำกัด: Apps Script ไม่เห็น IP ของผู้ใช้ จึงจำกัดได้เฉพาะรายชื่อผู้ใช้ ผู้ที่รู้ชื่อผู้ใช้สามารถทำให้บัญชีนั้นถูกพักชั่วคราวได้ ถ้าต้องปลดล็อกทันทีให้รอครบ 15 นาที (ค่าอยู่ในค่าคงที่ `ACE_LOGIN_*` ใน `Code.gs`)
+- endpoint ฝั่ง server ไม่ส่งข้อความ exception ภายใน (เช่น ชื่อชีต/ช่วงเซลล์/stack) กลับไปที่หน้าเว็บแล้ว ข้อความที่ตั้งใจให้ผู้ใช้เห็นยังแสดงเหมือนเดิม (`aceUserError_`) ส่วน error อื่นจะแสดงข้อความทั่วไปและบันทึกรายละเอียดไว้ใน Executions log ของ Apps Script (`console.error`)
+- ทดสอบด้วย mock runtime ใน Node แล้ว ยังไม่ได้ deploy หรือทดสอบกับ Apps Script จริง
+
+## ความเร็ว เฟส 1 (2026-12-10)
+
+- **CSS คอมไพล์ล่วงหน้า**: ทุกหน้าเลิกใช้ `cdn.tailwindcss.com` (ที่คอมไพล์ CSS ในเบราว์เซอร์ทุกครั้ง) แล้วใช้ `<?!= include('ace_tailwind'); ?>` แทน ไฟล์ `ace_tailwind.html` สร้างจาก `tools/tailwind/build.sh` (Tailwind 3.4) ถ้าแก้หรือเพิ่ม class ในหน้าใดต้องรันใหม่: `cd tools/tailwind && npm install && npm run build` แล้ววาง `ace_tailwind.html` ขึ้น Apps Script ด้วย
+- **ไลบรารี export โหลดเมื่อกด**: xlsx / html2pdf / html2canvas ไม่โหลดตอนเปิดหน้าแล้ว `auth_gate.html` มี `aceLoadLib_(name)` และ `aceWithLibs_(names, fn)` สำหรับโหลดตอนกดดาวน์โหลด
+- **Cache ฝั่งเซิร์ฟเวอร์**: `aceCachePut_/aceCacheGet_` บีบอัด gzip และแบ่งก้อน จึง cache ข้อมูลเดือนที่ใหญ่กว่า 100 KB ได้ (ก่อนหน้านี้ข้ามไป) และ `aceCachedResponse_` cache ผลของ endpoint อ่านข้อมูล (Daily, Weekly, MC Bonus, VJ Bonus, KPI VJ, Monthly, TV) 20–45 วินาที ทุกการบันทึกผ่านเว็บและทุกการแก้ไขใน Sheet (simple trigger `onEdit`) จะเปลี่ยน data version ทำให้ cache เก่าใช้ไม่ได้ทันที ฟังก์ชันเดิมย้ายไปอยู่ที่ `<ชื่อเดิม>__compute_`
+- ลบฟังก์ชันซ้ำ 20 ชุดใน `Code.gs` ที่ไม่เคยถูกเรียก (Apps Script ใช้ตัวที่ประกาศหลังสุดเสมอ จึงเก็บตัวหลังสุดไว้ พฤติกรรมไม่เปลี่ยน)
+- หน้า KPI ใช้ Vue แบบ production build
+
+## ดีไซน์ใหม่ เฟส 2–3 (2026-12-10)
+
+- **ธีมโทนมืดชุดเดียวทั้งระบบ**: `ace_theme.html` (include ต่อจาก `ace_tailwind` ทุกหน้า) เก็บสี ฟอนต์ ระยะโค้ง เป็นตัวแปร CSS (`--ace-*`) แก้ที่เดียวเปลี่ยนทั้งระบบ ฟอนต์ Prompt และ Font Awesome โหลดที่นี่ที่เดียว
+- `aceToast_(ข้อความ, 'success'|'error'|'warning'|'info')` แจ้งเตือนมุมจอ และ `alert()` ทุกที่กลายเป็น toast อัตโนมัติ (ไม่ค้างหน้า)
+- `aceEsc_(value)` ใช้ escape ข้อมูลจากชีตก่อนใส่ใน innerHTML (ใส่ให้แล้วราว 60 จุดใน moshi, MC_W, kpi_vj_data)
+- เมนูข้างใหม่ (auth_gate): โลโก้, ไอคอน, จัดกลุ่ม, ไฮไลต์หน้าปัจจุบัน, จำสถานะย่อ/ขยาย, หน้า TV เริ่มแบบย่อ
+- หน้าหลักและหน้า Weekly เปลี่ยนจากการ์ดสีขาวเป็นโทนมืด, หน้าล็อกอินและ Tier badge ของ VJ Bonus เป็นโทนมืด
+
+## โหลดไวขึ้นและเสถียรขึ้น (2026-12-10)
+
+- ฝั่งหน้าเว็บ (auth_gate.html): จำผลการอ่านข้อมูลไว้ใน sessionStorage 30 วินาที, รวมคำขอซ้ำที่กำลังโหลดอยู่ให้เหลือครั้งเดียว, ตั้งเวลา 90 วินาทีและลองใหม่ 1 ครั้งเมื่อเน็ตสะดุด, แสดงข้อความ error เป็นภาษาไทย
+- การอ่านข้อมูลใช้แถบโหลดบางๆ ด้านบนแทนหน้าต่างบังจอ (หน้าต่างบังจอเหลือแค่ตอนบันทึก, ส่งออก, ล็อกอิน)
+- เปิดหน้าได้ทันทีด้วย session ที่จำไว้ แล้วค่อยตรวจสอบกับเซิร์ฟเวอร์ตามหลัง
+- ทุกการบันทึกจะล้างแคชฝั่งเซิร์ฟเวอร์และฝั่งหน้าเว็บ; getSheetList (10 นาที) และ getMCSchedules ถูกแคชเพิ่ม, แคชผลสรุปเป็น 180 วินาที (TV 30 วินาที)
+
+## ความปลอดภัยของข้อมูล (2026-12-10)
+
+อยู่ในหน้า Dashboard หลัก > ประวัติการใช้งาน (เฉพาะ SUPER_ADMIN)
+
+- สำรองข้อมูล: กด "สำรองตอนนี้" เพื่อคัดลอกทั้งไฟล์ Sheet ไปที่โฟลเดอร์ "ACE Backups" ใน Google Drive หรือเปิดสำรองอัตโนมัติทุกวันจันทร์ 03:00 เก็บ 8 ชุดล่าสุด (ชุดเก่าย้ายไปถังขยะของ Drive กู้คืนได้ 30 วัน) ใช้สิทธิ์ Drive เพิ่ม จึงต้องกดอนุญาตใหม่ครั้งแรกหลังอัปเดต
+- ล็อกเดือน: เดือนที่ล็อกแล้วบันทึกคะแนน, เพิ่มสมาชิก, ตาราง MC และเป้า KPI ผ่านเว็บไม่ได้ และชีตนั้นจะถูกป้องกัน (Protect sheet) ให้แก้ได้เฉพาะเจ้าของไฟล์
+- ประวัติการแก้ไข: การแก้ไขในชีตด้วยมือจะถูกบันทึกลงชีต ACE_Edit_History (เวลา, ชีต, เซลล์, ค่าเดิม, ค่าใหม่, ผู้แก้ถ้า Google ให้ข้อมูล) เก็บประมาณ 5,000 รายการล่าสุด

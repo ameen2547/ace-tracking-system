@@ -6,13 +6,8 @@
   <title>ACE Tracking - MC Schedule & Bonus Calculator</title>
 
   <!-- Tailwind CSS & Fonts & Icons -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
   <!-- Export Engines (Excel, PDF & Chart.js) -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <style>
@@ -60,6 +55,8 @@
     }
   </style>
 <?!= include('auth_gate'); ?>
+<?!= include('ace_tailwind'); ?>
+<?!= include('ace_theme'); ?>
 </head>
 
 <body class="antialiased flex flex-col selection:bg-indigo-500 selection:text-white custom-scrollbar">
@@ -161,7 +158,7 @@
             </thead>
             <tbody id="schedule-table-body" class="divide-y divide-slate-800 text-slate-200">
               <tr>
-                <td colspan="6" class="p-8 text-center text-slate-500 font-medium">กำลังโหลดตารางงาน...</td>
+                <td colspan="6" class="p-8 text-center text-slate-400 font-medium">กำลังโหลดตารางงาน...</td>
               </tr>
             </tbody>
           </table>
@@ -259,7 +256,7 @@
                 <th class="py-2.5 px-4 text-right">โบนัสสะสม</th>
               </tr>
             </thead>
-            <tbody id="monthly-summary-body" class="bg-[#f1f5f9] text-slate-800 text-xs divide-y divide-slate-300">
+            <tbody id="monthly-summary-body" class="bg-[#f1f5f9] text-slate-100 text-xs divide-y divide-slate-300">
               <!-- รายชื่อ MC ทั้งหมดจะถูกเพิ่มตรงนี้ผ่าน JS -->
             </tbody>
           </table>
@@ -286,7 +283,7 @@
             </thead>
             <tbody id="bonus-table-body" class="divide-y divide-slate-800 text-slate-200">
               <tr>
-                <td colspan="7" class="p-8 text-center text-slate-500 font-medium">กดปุ่มคำนวณโบนัสเพื่อแสดงข้อมูล...</td>
+                <td colspan="7" class="p-8 text-center text-slate-400 font-medium">กดปุ่มคำนวณโบนัสเพื่อแสดงข้อมูล...</td>
               </tr>
             </tbody>
           </table>
@@ -540,7 +537,7 @@
     function renderSchedules(res) {
       const tbody = document.getElementById('schedule-table-body');
       if (!res.success || !res.schedules || res.schedules.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500">ไม่พบข้อมูลตารางงาน</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">ไม่พบข้อมูลตารางงาน</td></tr>`;
         return;
       }
 
@@ -611,7 +608,7 @@
         teamShareMap[item.effectiveTeam] = (teamShareMap[item.effectiveTeam] || 0) + item.teamScore;
       });
 
-      tbody.innerHTML = html || `<tr><td colspan="7" class="p-6 text-center text-slate-500">ไม่มีรายการโบนัสในวันที่เลือก</td></tr>`;
+      tbody.innerHTML = html || `<tr><td colspan="7" class="p-6 text-center text-slate-400">ไม่มีรายการโบนัสในวันที่เลือก</td></tr>`;
 
       renderCharts(topLabels.slice(0, 5), topData.slice(0, 5), Object.keys(teamShareMap), Object.values(teamShareMap));
     }
@@ -722,12 +719,15 @@
     }
 
     function exportToExcel() {
+  if (!window.XLSX) { const args_ = arguments; return window.aceWithLibs_('xlsx', () => exportToExcel.apply(this, args_)); }
       const table = document.querySelector('#pdf-export-content table');
       if (!table) { alert('ยังไม่มีตารางรายงานให้ส่งออก'); return; }
       const wb = XLSX.utils.book_new();
       const period = document.getElementById('month-picker')?.value || new Date().toISOString().slice(0,7);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['ACE LIVE TRACKING - MC MANAGEMENT REPORT'], ['Period', period], ['Report date', new Date().toLocaleDateString('th-TH')], ['Rows', Math.max(0, table.rows.length - 1)]]), 'Summary');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.table_to_sheet(table), 'Detailed MC');
+      const matrix = Array.from(table.rows).map(row => Array.from(row.cells).map(cell => String(cell.textContent || '').trim()));
+      const detailRows = typeof window.aceReportMatrixForExcel_ === 'function' ? window.aceReportMatrixForExcel_(matrix) : matrix;
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detailRows), 'Detailed MC');
       XLSX.writeFile(wb, `ACE_MC_Report_${String(period).replace(/[^\w-]+/g,'_')}.xlsx`);
     }
 
@@ -821,7 +821,7 @@ function loadMonthlySummary(selectedMonth) {
       tableHtml += `
         <tr class="border-b border-slate-800 text-xs">
           <td class="py-3 px-4 font-bold text-white">${window.aceEscapeHtml_(item.mcName)}</td>
-          <td class="py-3 px-4 text-indigo-400 font-semibold">${item.team}</td>
+          <td class="py-3 px-4 text-indigo-400 font-semibold">${aceEsc_(item.team)}</td>
           <td class="py-3 px-4 text-slate-400">${item.type} (${item.workDays} วัน)</td>
           <td class="py-3 px-4 text-amber-400 font-bold">${item.totalDiamond.toLocaleString()} 💎</td>
           <td class="py-3 px-4 text-slate-300">${tierText}</td>
@@ -864,10 +864,10 @@ function renderMonthlyTotalCard(mcMonthlyData) {
 
   // สร้างแถวข้อมูลตามรายชื่อ MC
   const rows = mcMonthlyData.map(item => `
-    <tr class="hover:bg-slate-200/80 transition-colors">
+    <tr class="hover:bg-slate-800/60 transition-colors">
       <td class="py-3 px-4">
-        <div class="font-black text-slate-900 text-sm leading-tight">${window.aceEscapeHtml_(item.mcName)}</div>
-        <div class="text-[10px] text-slate-500 font-medium mt-0.5">ประจำ: ${item.team}</div>
+        <div class="font-black text-white text-sm leading-tight">${window.aceEscapeHtml_(item.mcName)}</div>
+        <div class="text-[10px] text-slate-400 font-medium mt-0.5">ประจำ: ${aceEsc_(item.team)}</div>
       </td>
       <td class="py-3 px-4 text-center font-bold text-slate-400 text-xs">
         ${item.workDays} วัน
@@ -905,10 +905,10 @@ function renderAllMCTotalCard(dataList) {
   }
 
   tbody.innerHTML = dataList.map(item => `
-    <tr class="hover:bg-slate-200 transition-colors">
+    <tr class="hover:bg-slate-700 transition-colors">
       <td class="py-3 px-4">
-        <div class="font-black text-slate-900 text-sm leading-tight">${window.aceEscapeHtml_(item.mcName)}</div>
-        <div class="text-[10px] text-slate-500 font-medium mt-0.5">ประจำ: ${item.team}</div>
+        <div class="font-black text-white text-sm leading-tight">${window.aceEscapeHtml_(item.mcName)}</div>
+        <div class="text-[10px] text-slate-400 font-medium mt-0.5">ประจำ: ${aceEsc_(item.team)}</div>
       </td>
       <td class="py-3 px-4 text-center font-bold text-slate-400 text-xs">
         ${item.workDays} วัน
