@@ -4371,11 +4371,16 @@ function getKPIDashboardData_(targetSheetName) {
       }
     });
 
+    // คาดการณ์ยอดสิ้นเดือน (Forecast) จากค่าเฉลี่ยรายวันของวันที่มีข้อมูลแล้ว
+    const pace = getKPIMonthPace_(activeSheetName, vjList);
+    vjList.forEach(v => Object.assign(v, buildKPIForecast_(v.target, v.current, pace)));
+
     // คำนวณภาพรวมระดับทีม (Executive Summary)
     const totalTeamTarget = vjList.reduce((sum, v) => sum + v.target, 0);
     const totalTeamCurrent = vjList.reduce((sum, v) => sum + v.current, 0);
     const teamProgress = totalTeamTarget > 0 ? (totalTeamCurrent / totalTeamTarget) * 100 : 0;
     const teamRemaining = Math.max(0, totalTeamTarget - totalTeamCurrent);
+    const teamForecast = buildKPIForecast_(totalTeamTarget, totalTeamCurrent, pace);
 
     return cacheACEKPIDashboardResponse_(cacheKey, {
       success: true,
@@ -4386,8 +4391,15 @@ function getKPIDashboardData_(targetSheetName) {
         totalCurrent: totalTeamCurrent,
         progressPct: Math.round(teamProgress * 10) / 10,
         remainingDeficit: teamRemaining,
-        totalVJs: vjList.length
+        totalVJs: vjList.length,
+        forecast: teamForecast.forecast,
+        forecastPct: teamForecast.forecastPct,
+        requiredPerDay: teamForecast.requiredPerDay,
+        forecastStatus: teamForecast.forecastStatus,
+        onTrackVJs: vjList.filter(v => v.forecastStatus === 'achieved' || v.forecastStatus === 'on_track').length,
+        atRiskVJs: vjList.filter(v => v.forecastStatus === 'at_risk').length
       },
+      pace: pace,
       vjList: vjList,
       lastUpdated: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss')
     });
@@ -4402,7 +4414,76 @@ function getACEKPIDashboardCacheKey_(spreadsheetId, sheetName) {
     Utilities.DigestAlgorithm.SHA_256,
     String(spreadsheetId || '') + '|KPI|' + String(sheetName || '')
   );
-    return 'ACE_KPI_DASH_V2_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
+    return 'ACE_KPI_DASH_V3_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
+}
+
+/**
+ * หาจำนวนวันในเดือนของชีต และจำนวนวันที่ผ่านไปแล้ว (วันล่าสุดที่มียอด)
+ * เดือนปัจจุบันจะไม่นับเกินวันนี้ เดือนที่ผ่านไปแล้วนับครบทั้งเดือน
+ */
+function getKPIMonthPace_(sheetName, vjList) {
+  const name = String(sheetName || '').trim();
+  let parsed = null;
+  const numeric = name.match(/^(20\d{2})[-/](0?[1-9]|1[0-2])$/);
+  if (numeric) parsed = { year: Number(numeric[1]), month: Number(numeric[2]) - 1 };
+  if (!parsed) {
+    try { parsed = parseMonthYearFromSheetName(name); } catch (parseError) { parsed = null; }
+    // ชื่อแบบ AUGUST_2026 ตัวแยกเป็น "_" ทำให้ \b จับปีไม่ได้ จึงอ่านปีซ้ำเอง
+    const yearMatch = name.match(/(?:^|\D)(20\d{2})(?!\d)/);
+    if (parsed && yearMatch) parsed = { month: parsed.month, year: Number(yearMatch[1]) };
+  }
+  if (!parsed || !Number.isFinite(Number(parsed.month)) || !Number.isFinite(Number(parsed.year))) {
+    return { daysInMonth: 0, elapsedDays: 0, remainingDays: 0, isComplete: false };
+  }
+  const year = Number(parsed.year);
+  const month = Number(parsed.month);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  let lastDataDay = 0;
+  (vjList || []).forEach(v => {
+    (v.daily || []).forEach((score, index) => {
+      if (Number(score) > 0 && index + 1 > lastDataDay) lastDataDay = index + 1;
+    });
+  });
+  lastDataDay = Math.min(lastDataDay, daysInMonth);
+
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd').split('-').map(Number);
+  const monthIndex = year * 12 + month;
+  const todayIndex = today[0] * 12 + (today[1] - 1);
+  let elapsedDays = lastDataDay;
+  if (monthIndex < todayIndex) elapsedDays = daysInMonth;
+  else if (monthIndex === todayIndex) elapsedDays = Math.min(lastDataDay, today[2]);
+  else elapsedDays = 0;
+
+  return {
+    daysInMonth: daysInMonth,
+    elapsedDays: elapsedDays,
+    remainingDays: Math.max(0, daysInMonth - elapsedDays),
+    isComplete: elapsedDays >= daysInMonth
+  };
+}
+
+/**
+ * คาดการณ์ยอดสิ้นเดือนแบบเส้นตรงจากค่าเฉลี่ยต่อวัน และยอดที่ต้องทำต่อวันเพื่อให้ถึงเป้า
+ * forecastStatus: achieved | on_track | close | at_risk | no_target | no_data
+ */
+function buildKPIForecast_(target, current, pace) {
+  const t = Number(target) || 0;
+  const c = Number(current) || 0;
+  const p = pace || {};
+  if (!p.daysInMonth || !p.elapsedDays) {
+    return { forecast: null, forecastPct: null, requiredPerDay: null, forecastStatus: t > 0 ? 'no_data' : 'no_target' };
+  }
+  const forecast = p.isComplete ? c : Math.round((c / p.elapsedDays) * p.daysInMonth);
+  const remaining = Math.max(0, t - c);
+  const requiredPerDay = t > 0 && remaining > 0 && p.remainingDays > 0 ? Math.ceil(remaining / p.remainingDays) : (t > 0 && remaining === 0 ? 0 : null);
+  if (t <= 0) return { forecast: forecast, forecastPct: null, requiredPerDay: null, forecastStatus: 'no_target' };
+  const forecastPct = Math.round((forecast / t) * 1000) / 10;
+  let status = 'at_risk';
+  if (c >= t) status = 'achieved';
+  else if (forecastPct >= 100) status = 'on_track';
+  else if (forecastPct >= 90) status = 'close';
+  return { forecast: forecast, forecastPct: forecastPct, requiredPerDay: requiredPerDay, forecastStatus: status };
 }
 
 function cacheACEKPIDashboardResponse_(cacheKey, response) {

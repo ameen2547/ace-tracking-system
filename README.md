@@ -41,6 +41,14 @@ Admin sessions use a token stored in Apps Script `CacheService` for up to six ho
 
 The main Dashboard and standalone report pages have sidebars that collapse on desktop and open as a drawer on mobile. Navigation between routes validates the existing cached session and does not ask for credentials again while it remains valid.
 
+## Month-end forecast (KPI page)
+
+`getKPIDashboardData` now returns `pace` (`daysInMonth`, `elapsedDays`, `remainingDays`, `isComplete`) and, for each VJ and for the team summary, `forecast`, `forecastPct`, `requiredPerDay` and `forecastStatus` (`achieved`, `on_track`, `close` (90-99%), `at_risk`, `no_target`, `no_data`). The forecast is linear: current total ÷ elapsed days × days in month. Elapsed days is the last day that has any score, capped at today for the current month; past months count as complete. Because today's column may still be filling in, the forecast for the current month can read slightly low until the day's data is complete.
+
+## Excel exports
+
+Report previews that use the shared exporter (KPI, VJ bonus, MC and others built on `openACEReportTablePreview_`) now write numeric cells such as `12,345 💎`, `฿1,500` or `45.5%` as real numbers, and add a total row for columns whose values are all numbers (rank, tier and percentage columns are not totalled). Codes that start with `0` stay as text.
+
 ## Routes
 
 - Main dashboard: deployment URL without a `page` parameter
