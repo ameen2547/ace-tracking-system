@@ -169,7 +169,7 @@ function translateText_legacy_1_(text, targetLang) {
     const translatedText = LanguageApp.translate(text, '', target);
     return { success: true, translatedText: translatedText };
   } catch (error) {
-    return { success: false, error: error.toString(), originalText: text };
+    return { success: false, error: acePublicError_(error), originalText: text };
   }
 }
 
@@ -183,7 +183,7 @@ function getSheetList_legacy_1_() {
       .filter(isMonthlySheetName_);
     return { success: true, sheetNames: sheetNames };
   } catch (error) {
-    return { success: false, error: error.message || error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -341,7 +341,7 @@ function saveKPITarget(vjName, targetVal, adminUser, sessionToken) {
     saveLog_('UPDATE_KPI_TARGET', `กำหนดเป้า KPI ของ ${cleanVJ} เป็น ${numTarget} Diamonds`, session.displayName, 'SUCCESS');
     return { success: true, message: 'บันทึกเป้าหมาย KPI สำเร็จ' };
   } catch (e) {
-    return { success: false, error: e.toString() };
+    return { success: false, error: acePublicError_(e) };
   }
 }
 
@@ -470,7 +470,7 @@ function getDataFromSheetLegacy_(targetSheetName) {
     };
 
   } catch (error) {
-    return { success: false, error: error.message || error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -521,7 +521,7 @@ function saveTeamDailyScores(targetSheetName, dateDay, selectedTeam, scoreList, 
 
   } catch (error) {
     saveLog_('SAVE_DAILY_SCORES', `เกิดข้อผิดพลาด: ${error.message || 'บันทึกไม่สำเร็จ'}`, 'System', 'FAILED');
-    return { success: false, error: error.message || 'ไม่สามารถบันทึกคะแนนได้' };
+    return { success: false, error: acePublicError_(error, 'ไม่สามารถบันทึกคะแนนได้') };
   }
 }
 
@@ -564,7 +564,7 @@ function saveStatusOverride(type, targetName, statusValue, adminUser, sessionTok
     saveLog_('UPDATE_STATUS', `ปรับเปลี่ยนสถานะ ${cleanType} ของ "${cleanTarget}" เป็น -> ${cleanValue}`, session.displayName, 'SUCCESS');
     return { success: true, message: 'อัปเดตสถานะเรียบร้อยแล้ว' };
   } catch (e) {
-    return { success: false, error: e.toString() };
+    return { success: false, error: acePublicError_(e) };
   }
 }
 
@@ -610,7 +610,7 @@ function saveLog_(action, details, userInfo, status) {
     logSheet.appendRow([timestamp, action || 'GENERAL', details || '-', user, status || 'SUCCESS']);
     return { success: true };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -633,7 +633,7 @@ function getLogs_() {
 
     return { success: true, logs: logs };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -676,12 +676,77 @@ function adminPasscodeMatches_(passcode, storedValue) {
   return String(storedValue || '') === String(passcode || '');
 }
 
+// Errors created with aceUserError_() carry a message written for end users.
+// Any other exception (Apps Script service failures, stack details, sheet
+// internals) is logged server-side and replaced with a generic message.
+function aceUserError_(message) {
+  const error = new Error(String(message || 'ไม่สามารถดำเนินการได้'));
+  error.aceUserFacing = true;
+  return error;
+}
+
+function acePublicError_(error, fallback) {
+  if (error && error.aceUserFacing && error.message) return String(error.message);
+  try { console.error(error && error.stack ? error.stack : String(error)); } catch (logError) {}
+  return String(fallback || 'เกิดข้อผิดพลาดภายในระบบ กรุณาลองใหม่อีกครั้ง');
+}
+
+// Login throttling: after ACE_LOGIN_MAX_FAILURES failed attempts for one
+// username within the window, that username is locked for the lockout period.
+const ACE_LOGIN_MAX_FAILURES = 5;
+const ACE_LOGIN_FAILURE_WINDOW_SECONDS = 900;
+const ACE_LOGIN_LOCKOUT_SECONDS = 900;
+
+function aceLoginThrottleKey_(username) {
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(username || '').trim().toLowerCase(), Utilities.Charset.UTF_8);
+  return digest.map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
+}
+
+function getLoginLockRemainingSeconds_(username) {
+  const raw = CacheService.getScriptCache().get('ACE_LOGIN_LOCK_' + aceLoginThrottleKey_(username));
+  if (!raw) return 0;
+  const until = Number(raw);
+  if (!isFinite(until)) return ACE_LOGIN_LOCKOUT_SECONDS;
+  return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+}
+
+function recordLoginFailure_(username) {
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try { locked = lock.tryLock(3000); } catch (lockError) {}
+  try {
+    const cache = CacheService.getScriptCache();
+    const key = aceLoginThrottleKey_(username);
+    const failures = (Number(cache.get('ACE_LOGIN_FAIL_' + key)) || 0) + 1;
+    if (failures >= ACE_LOGIN_MAX_FAILURES) {
+      cache.put('ACE_LOGIN_LOCK_' + key, String(Date.now() + ACE_LOGIN_LOCKOUT_SECONDS * 1000), ACE_LOGIN_LOCKOUT_SECONDS);
+      cache.remove('ACE_LOGIN_FAIL_' + key);
+      return { locked: true, remaining: 0 };
+    }
+    cache.put('ACE_LOGIN_FAIL_' + key, String(failures), ACE_LOGIN_FAILURE_WINDOW_SECONDS);
+    return { locked: false, remaining: ACE_LOGIN_MAX_FAILURES - failures };
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function clearLoginFailures_(username) {
+  const cache = CacheService.getScriptCache();
+  const key = aceLoginThrottleKey_(username);
+  cache.removeAll(['ACE_LOGIN_FAIL_' + key, 'ACE_LOGIN_LOCK_' + key]);
+}
+
+function aceLockoutMessage_(seconds) {
+  const minutes = Math.max(1, Math.ceil(Number(seconds || ACE_LOGIN_LOCKOUT_SECONDS) / 60));
+  return 'ล็อกอินผิดหลายครั้งเกินไป บัญชีนี้ถูกพักการเข้าสู่ระบบชั่วคราว กรุณาลองใหม่ในอีก ' + minutes + ' นาที';
+}
+
 function requireAdminSession_(token, allowedRoles) {
   const session = getAdminSession_(token);
-  if (!session) throw new Error('เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่');
-  if (!['ADMIN', 'SUPER_ADMIN'].includes(String(session.role || '').toUpperCase())) throw new Error('บัญชีนี้ไม่มีสิทธิ์ดำเนินการ');
+  if (!session) throw aceUserError_('เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่');
+  if (!['ADMIN', 'SUPER_ADMIN'].includes(String(session.role || '').toUpperCase())) throw aceUserError_('บัญชีนี้ไม่มีสิทธิ์ดำเนินการ');
   if (Array.isArray(allowedRoles) && allowedRoles.length && allowedRoles.indexOf(session.role) === -1) {
-    throw new Error('บัญชีนี้ไม่มีสิทธิ์ดำเนินการ');
+    throw aceUserError_('บัญชีนี้ไม่มีสิทธิ์ดำเนินการ');
   }
   return session;
 }
@@ -738,7 +803,7 @@ function getACECurrentUserProfile(token) {
     cache.put(cacheKey, JSON.stringify(result), 300);
     return result;
   } catch (error) {
-    return { success: false, error: error.message || String(error) };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -748,6 +813,12 @@ function verifyAdminAccess(passcode, username) {
     const cleanUser = String(username || '').trim().toLowerCase();
     if (cleanPass === '1234') return { success: false, error: 'รหัสผ่านเริ่มต้นถูกปิดใช้งาน กรุณาตั้งรหัสผ่านใหม่ในชีต Admin_Users' };
     if (!cleanUser || !cleanPass) return { success: false, error: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน' };
+
+    const lockRemaining = getLoginLockRemainingSeconds_(cleanUser);
+    if (lockRemaining > 0) {
+      saveLog_('ADMIN_LOGIN', 'ปฏิเสธการเข้าสู่ระบบระหว่างพักบัญชีชั่วคราว', cleanUser, 'BLOCKED');
+      return { success: false, locked: true, retryAfter: lockRemaining, error: aceLockoutMessage_(lockRemaining) };
+    }
 
     const adminSheet = initAdminUsersSheet_();
     const data = adminSheet.getDataRange().getValues();
@@ -759,14 +830,17 @@ function verifyAdminAccess(passcode, username) {
       const role = String(data[i][3] || 'ADMIN');
 
       if (uName === cleanUser && adminPasscodeMatches_(cleanPass, uPass)) {
+        clearLoginFailures_(cleanUser);
         saveLog_('ADMIN_LOGIN', `แอดมิน ${dispName} (${uName}) เข้าสู่ระบบสำเร็จ`, dispName, 'SUCCESS');
         const session = createAdminSession_(uName, dispName, role);
         return { success: true, message: `ยินดีต้อนรับ ${dispName}`, displayName: dispName, role: session.role, token: session.token, expiresIn: session.expiresIn };
       }
     }
 
-    saveLog_('ADMIN_LOGIN', `พยายามเข้าสู่ระบบแต่รหัสผ่าน/ผู้ใช้ไม่ถูกต้อง`, cleanUser || 'Unknown User', 'FAILED');
-    return { success: false, error: 'รหัสผ่านหรือชื่อผู้ใช้งานไม่ถูกต้อง!' };
+    const failure = recordLoginFailure_(cleanUser);
+    saveLog_('ADMIN_LOGIN', failure.locked ? 'ล็อกอินผิดครบจำนวนครั้ง บัญชีถูกพักการเข้าสู่ระบบชั่วคราว' : `พยายามเข้าสู่ระบบแต่รหัสผ่าน/ผู้ใช้ไม่ถูกต้อง`, cleanUser || 'Unknown User', failure.locked ? 'BLOCKED' : 'FAILED');
+    if (failure.locked) return { success: false, locked: true, retryAfter: ACE_LOGIN_LOCKOUT_SECONDS, error: aceLockoutMessage_(ACE_LOGIN_LOCKOUT_SECONDS) };
+    return { success: false, error: 'รหัสผ่านหรือชื่อผู้ใช้งานไม่ถูกต้อง!' + (failure.remaining <= 2 ? ' (เหลืออีก ' + failure.remaining + ' ครั้งก่อนถูกพักชั่วคราว)' : '') };
 
   } catch (error) {
     return { success: false, error: 'ไม่สามารถเข้าสู่ระบบได้ในขณะนี้' };
@@ -805,7 +879,7 @@ function addNewMemberToSheet(targetSheetName, teamName, shiftName, vjName, admin
 
   } catch (error) {
     saveLog_('ADD_MEMBER', `เกิดข้อผิดพลาดในการเพิ่มสมาชิก: ${error.message || 'บันทึกไม่สำเร็จ'}`, 'System', 'FAILED');
-    return { success: false, error: error.message || error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -874,7 +948,7 @@ function getAdminUsersList(sessionToken) {
 
     return { success: true, admins: admins };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -906,7 +980,7 @@ function createNewAdminUser(username, passcode, displayName, role, adminUser, se
 
   } catch (error) {
     saveLog_('ADD_ADMIN', `ข้อผิดพลาดในการเพิ่มแอดมิน: ${error.message || 'บันทึกไม่สำเร็จ'}`, 'System', 'FAILED');
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -926,7 +1000,7 @@ function deleteAdminUser(targetUsername, adminUser, sessionToken) {
     }
     return { success: false, error: 'ไม่พบแอดมินที่ต้องการลบ' };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -988,7 +1062,7 @@ function getIndividualKPISetupData() {
     initKPIDataSheet_();
     return getVJListForIndividualKPI(arguments[0]);
   } catch (error) {
-    return { success: false, error: error.toString(), vjs: [] };
+    return { success: false, error: acePublicError_(error), vjs: [] };
   }
 }
 
@@ -1001,13 +1075,13 @@ function saveIndividualKPIData(vjName, team, target, actual, notes, adminUser, s
     const cleanTeam = String(team || '').trim();
     const targetNumber = Number(target);
     const actualNumber = Number(actual);
-    if (!cleanName) throw new Error('กรุณาเลือกชื่อ VJ');
-    if (!isFinite(targetNumber) || targetNumber <= 0) throw new Error('เป้าหมาย KPI ต้องมากกว่า 0');
-    if (!isFinite(actualNumber) || actualNumber < 0) throw new Error('ยอดทำได้จริงต้องเป็น 0 หรือมากกว่า');
+    if (!cleanName) throw aceUserError_('กรุณาเลือกชื่อ VJ');
+    if (!isFinite(targetNumber) || targetNumber <= 0) throw aceUserError_('เป้าหมาย KPI ต้องมากกว่า 0');
+    if (!isFinite(actualNumber) || actualNumber < 0) throw aceUserError_('ยอดทำได้จริงต้องเป็น 0 หรือมากกว่า');
 
     const vjResult = getVJListForIndividualKPI(sessionToken);
     const matchedVJ = (vjResult.vjs || []).find(function (vj) { return vj.name.toLowerCase() === cleanName.toLowerCase(); });
-    if (!matchedVJ) throw new Error('ไม่พบข้อมูล VJ คนนี้ในระบบ');
+    if (!matchedVJ) throw aceUserError_('ไม่พบข้อมูล VJ คนนี้ในระบบ');
 
     const sheet = initKPIDataSheet_();
     const finalTeam = cleanTeam || matchedVJ.team || '';
@@ -1026,7 +1100,7 @@ function saveIndividualKPIData(vjName, team, target, actual, notes, adminUser, s
     return { success: true, message: 'บันทึกยอด KPI เรียบร้อยแล้ว', data: { vjName: matchedVJ.name, team: finalTeam, target: targetNumber, actual: actualNumber, achievedRate: rate, updatedBy: updatedBy, timestamp: Utilities.formatDate(timestamp, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss') } };
   } catch (error) {
     saveLog_('SAVE_INDIVIDUAL_KPI', 'ล้มเหลวในการบันทึก KPI: ' + (error.message || 'บันทึกไม่สำเร็จ'), 'System', 'FAILED');
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   } finally {
     try { lock.releaseLock(); } catch (ignore) { }
   }
@@ -1061,7 +1135,7 @@ function distributeKPI(payload, sessionToken) {
     
     return { success: true, message: 'อัปเดต KPI สำเร็จ', results: results };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -1184,7 +1258,7 @@ function getACETrackingMonthlyStatsSummary(targetSheetName) {
       dailyTotalsMap: dailyTotalsMap
     };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -1226,7 +1300,7 @@ function getMultiMonthComparisonData() {
 
     return { success: true, data: resultList };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 /**
@@ -1341,7 +1415,7 @@ function getVJMultiMonthComparison() {
       vjData: vjDataList
     };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -1507,7 +1581,7 @@ function getMCSchedules(startDateStr, endDateStr, mcFilter, teamFilter, targetSh
     return { success: true, schedules: schedules };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 /**
@@ -1573,7 +1647,7 @@ function saveMCSchedule(scheduleData, adminUser, sessionToken) {
     return { success: true, message: 'บันทึกตารางงาน MC เรียบร้อยแล้ว', id: recordId };
   } catch (error) {
     saveLog_('SAVE_MC_SCHEDULE', `ล้มเหลวในการบันทึกตารางงาน MC: ${error.message || 'บันทึกไม่สำเร็จ'}`, 'System', 'FAILED');
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -1696,7 +1770,7 @@ function getMCBonusSummary(targetSheetName, selectedDateDay) {
       monthlyMCTotals: Object.values(monthlyMCTotals)
     };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -1733,7 +1807,7 @@ function saveMCBonusLogs(bonusLogsArray, adminUser, sessionToken) {
     saveLog_('SAVE_MC_BONUS_LOGS', `บันทึกประวัติโบนัส MC รายวันจำนวน ${bonusLogsArray.length} รายการ`, user, 'SUCCESS');
     return { success: true, message: `บันทึกประวัติโบนัส MC จำนวน ${bonusLogsArray.length} รายการสำเร็จ` };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -1905,7 +1979,7 @@ function getMCBonusSummary(targetSheetName, selectedDateDay) {
     };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -1972,7 +2046,7 @@ function getMCModalDataOptions(targetSheetName) {
       teamShiftMap: teamShiftMap
     };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -2063,7 +2137,7 @@ function getMCSchedules(startDateStr, endDateStr, mcFilter, teamFilter, targetSh
     return { success: true, schedules: schedules };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -2120,7 +2194,7 @@ function saveMCScheduleData(payload, sessionToken) {
     };
 
   } catch (err) {
-    return { success: false, error: err.toString() };
+    return { success: false, error: acePublicError_(err) };
   }
 }
 /**
@@ -2268,7 +2342,7 @@ function getWeeklyStatsSummary(targetSheetName, weekNumber, selectedTeam) {
 
   } catch (error) {
     console.error('getWeeklyStatsSummary Error:', error);
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -2310,7 +2384,7 @@ function getWeeklyMCBonusSummary(targetSheetName) {
       weeklySummary: weeklyData
     };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -2430,7 +2504,7 @@ function getDailyStatsSummary(targetSheetName, selectedDateDay) {
     
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
   
 }
@@ -2827,7 +2901,7 @@ function getMCSchedules(startDateStr, endDateStr, mcFilter, teamFilter, targetSh
     return { success: true, schedules: schedules };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -2882,7 +2956,7 @@ function saveMCSchedule(payload, adminUser, sessionToken) {
 
   } catch (err) {
     saveLog_('SAVE_MC_SCHEDULE', `ล้มเหลวในการบันทึก MC Schedule: ${err.message || 'บันทึกไม่สำเร็จ'}`, 'System', 'FAILED');
-    return { success: false, error: err.toString() };
+    return { success: false, error: acePublicError_(err) };
   }
 }
 
@@ -3003,7 +3077,7 @@ function getMCBonusReport(targetSheetName, selectedDateDay) {
     };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -3044,7 +3118,7 @@ function getMonthlyMCBonusSummary(targetMonth) {
     const result = Object.values(mcSummaryMap);
     return { success: true, month: targetMonth, data: result };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -3062,7 +3136,7 @@ function getMonthlyMCBonusFromTeamData(targetMonth) {
     
     // 1. อ่านข้อมูล MC จากชีต "Team Data"
     const teamSheet = ss.getSheetByName("Team Data");
-    if (!teamSheet) throw new Error("ไม่พบชีต 'Team Data'");
+    if (!teamSheet) throw aceUserError_("ไม่พบชีต 'Team Data'");
 
     const teamValues = teamSheet.getDataRange().getValues();
     teamValues.shift(); // ลบ Header
@@ -3119,7 +3193,7 @@ function getMonthlyMCBonusFromTeamData(targetMonth) {
     };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -3201,7 +3275,7 @@ function getVJAndTeamKPIData(sheetName) {
     };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -3243,7 +3317,7 @@ function saveKPITarget(sheetName, vjName, targetDiamond, adminUser, sessionToken
     }
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -3371,7 +3445,7 @@ function getVJAndTeamKPIData(sheetName) {
     };
     
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -3424,7 +3498,7 @@ function saveKPITarget(sheetName, vjName, targetValue, adminName, sessionToken) 
     invalidateACEDataCache_(monthSheet.getName());
     return { success: true };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -3734,7 +3808,7 @@ function getTVDashboardData(targetSheetName, selectedDay) {
     };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 // ----------------------------------------------------
@@ -3748,7 +3822,7 @@ function translateText(text, targetLang) {
     const translatedText = LanguageApp.translate(text, '', target);
     return { success: true, translatedText: translatedText };
   } catch (error) {
-    return { success: false, error: error.toString(), originalText: text };
+    return { success: false, error: acePublicError_(error), originalText: text };
   }
 }
 
@@ -3762,7 +3836,7 @@ function getSheetList(sessionToken) {
       .filter(isMonthlySheetName_);
     return { success: true, sheetNames: sheetNames };
   } catch (error) {
-    return { success: false, error: error.message || error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -3894,7 +3968,7 @@ function getDataFromSheet(targetSheetName, sessionToken) {
     requireAdminSession_(sessionToken);
     return getDataFromSheet_(targetSheetName);
   } catch (error) {
-    return { success: false, error: error.message || 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านข้อมูล' };
+    return { success: false, error: acePublicError_(error, 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านข้อมูล') };
   }
 }
 
@@ -4003,7 +4077,7 @@ function getDataFromSheet_(targetSheetName) {
       todayDay: new Date().getDate()
     });
   } catch (error) {
-    return { success: false, error: error.message || error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -4173,7 +4247,7 @@ function setupDailyResetTrigger() {
 function autoResetDailyData(event) {
   const triggerId = event && event.triggerUid ? String(event.triggerUid) : '';
   if (!triggerId || !ScriptApp.getProjectTriggers().some(trigger => String(trigger.getUniqueId()) === triggerId)) {
-    throw new Error('ฟังก์ชันนี้ใช้ได้เฉพาะ Trigger ที่ติดตั้งไว้');
+    throw aceUserError_('ฟังก์ชันนี้ใช้ได้เฉพาะ Trigger ที่ติดตั้งไว้');
   }
   return autoResetDailyData_();
 }
@@ -4258,12 +4332,12 @@ function doPost(e) {
     if (e && e.postData && e.postData.contents) {
       payload = JSON.parse(e.postData.contents);
     }
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('รูปแบบคำขอไม่ถูกต้อง');
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw aceUserError_('รูปแบบคำขอไม่ถูกต้อง');
     const result = saveKPISettings(payload, payload.sessionToken);
     return ContentService.createTextOutput(JSON.stringify(result))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (error) {
-    return ContentService.createTextOutput(JSON.stringify({ success: false, error: error.message || 'ไม่สามารถดำเนินการได้' }))
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: acePublicError_(error, 'ไม่สามารถดำเนินการได้') }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 }
@@ -4276,7 +4350,7 @@ function getKPIDashboardData(targetSheetName, sessionToken) {
     requireAdminSession_(sessionToken);
     return getKPIDashboardData_(targetSheetName);
   } catch (error) {
-    return { success: false, error: error.message || 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านข้อมูล KPI' };
+    return { success: false, error: acePublicError_(error, 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านข้อมูล KPI') };
   }
 }
 
@@ -4486,7 +4560,7 @@ function saveKPISettings(payload, sessionToken) {
       updates = vjTargets.map(item => {
         const name = String(item && item.name || '').trim();
         const target = Number(item && item.target);
-        if (!name || !Number.isFinite(target) || target < 0) throw new Error('ชื่อ VJ หรือเป้าหมาย KPI ไม่ถูกต้อง');
+        if (!name || !Number.isFinite(target) || target < 0) throw aceUserError_('ชื่อ VJ หรือเป้าหมาย KPI ไม่ถูกต้อง');
         return { name: name, target: target };
       });
     }
@@ -4541,7 +4615,7 @@ function saveKPISettings(payload, sessionToken) {
       updatedCount: updates.length 
     };
   } catch (e) {
-    return { success: false, error: e.toString() };
+    return { success: false, error: acePublicError_(e) };
   }
 }
 
@@ -4569,7 +4643,7 @@ function getKPITargetsMapForAdmin(sheetName, sessionToken) {
     requireAdminSession_(sessionToken);
     return getKPITargetsMap_(sheetName);
   } catch (error) {
-    return { success: false, error: error.message || 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านข้อมูล KPI' };
+    return { success: false, error: acePublicError_(error, 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านข้อมูล KPI') };
   }
 }
 
@@ -4724,7 +4798,7 @@ function getACEVJIdentityMap(sessionToken) {
     })).filter(profile => profile.name && profile.tiktokId);
     return { success: true, profiles: profiles };
   } catch (error) {
-    return { success: false, error: error && error.message ? error.message : 'ไม่สามารถอ่าน TikTok ID ของ VJ ได้' };
+    return { success: false, error: acePublicError_(error, 'ไม่สามารถอ่าน TikTok ID ของ VJ ได้') };
   }
 }
 
@@ -4997,7 +5071,7 @@ function getVJBonusPayload(sheetName, selectedDateStr) {
     };
 
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: acePublicError_(error) };
   }
 }
 
@@ -5007,7 +5081,7 @@ function getSheetData() {
   const sheet = ss.getSheetByName('vj mc all');
   
   if (!sheet) {
-    throw new Error("ไม่พบชีตชื่อ 'vj mc all'");
+    throw aceUserError_("ไม่พบชีตชื่อ 'vj mc all'");
   }
   
   const values = sheet.getDataRange().getValues();
@@ -5444,7 +5518,7 @@ function getMonthlyStatsSummary(sheetName, sessionToken) {
     requireAdminSession_(sessionToken);
     return getMonthlyStatsSummary_(sheetName);
   } catch (error) {
-    return { success: false, error: error.message || 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านรายงาน KPI' };
+    return { success: false, error: acePublicError_(error, 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านรายงาน KPI') };
   }
 }
 
@@ -5576,7 +5650,7 @@ function getMonthlyStatsSummary_(sheetName) {
       vjList: vjStatsList
     };
   } catch (err) {
-    return { success: false, error: err.toString() };
+    return { success: false, error: acePublicError_(err) };
   }
 }
 
@@ -5588,7 +5662,7 @@ function getMonthlyComparisonData(sheetName1, sheetName2, sessionToken) {
     requireAdminSession_(sessionToken);
     return getMonthlyComparisonData_(sheetName1, sheetName2);
   } catch (error) {
-    return { success: false, error: error.message || 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านรายงาน KPI' };
+    return { success: false, error: acePublicError_(error, 'กรุณาเข้าสู่ระบบใหม่ก่อนอ่านรายงาน KPI') };
   }
 }
 
@@ -5661,7 +5735,7 @@ function getMonthlyComparisonData_(sheetName1, sheetName2) {
       vjComparison: vjComparison
     };
   } catch (err) {
-    return { success: false, error: err.toString() };
+    return { success: false, error: acePublicError_(err) };
   }
 }
 
