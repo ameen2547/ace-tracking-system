@@ -56,7 +56,7 @@ The main Dashboard and standalone report pages have sidebars that collapse on de
 ## Remaining checks before production
 
 - Admin passcodes are stored as plaintext by this configuration. Limit `Admin_Users` and spreadsheet access to trusted administrators; consider reverting to one-way password hashing before production use.
-- Login rate limiting and account lockout are not implemented; deployment access settings must still limit who can reach the Web App.
+- Login throttling is per username only (5 failed attempts in 15 minutes locks that username for 15 minutes). Apps Script cannot see client IP addresses, so deployment access settings must still limit who can reach the Web App.
 - Complete sheet schemas, write behavior, deployment settings and KPI/bonus business rules still require validation against a copied workbook and the live Apps Script project. The read-only `KPI_Targets` tab header and data shape were verified on 2026-11-02.
 - Static JavaScript parsing and route checks pass. No live Google Sheets, browser functional, or deployment test has been performed.
 
@@ -163,3 +163,11 @@ See `ACE_SYSTEM_AUDIT.md` for the audit, issue evidence and handoff plan.
 - PDF ส่วนกลางกำหนดขนาดกระดาษ A4 พร้อมระยะขอบคงที่ ปรับขนาด viewport ให้ตรงกับพื้นที่พิมพ์ และบังคับตาราง/ข้อความยาวให้ตัดบรรทัดภายในหน้ากระดาษ
 - PDF จากสรุปรายเดือน/รายสัปดาห์และตารางสรุปยอด ใช้ตัวส่งออก A4 ส่วนกลางด้วย เพื่อให้การตัดบรรทัดและระยะขอบสม่ำเสมอ
 - การเปลี่ยนแปลงนี้ยังไม่ได้ตรวจบนอุปกรณ์จริงหรือ deploy ไป Apps Script; แหล่งข้อมูล รูป TikTok และสิทธิ์ Sheet ยังคงตามระบบเดิม
+
+## ล็อกอินผิดหลายครั้งและการซ่อน error ภายใน (2026-12-10)
+
+- ล็อกอินผิด 5 ครั้งภายใน 15 นาทีสำหรับชื่อผู้ใช้เดียวกัน ระบบจะพักการเข้าสู่ระบบของชื่อนั้น 15 นาที (แม้กรอกรหัสถูกก็เข้าไม่ได้จนกว่าจะหมดเวลา) และเตือนเมื่อเหลือ 2 ครั้ง เข้าสู่ระบบสำเร็จจะล้างตัวนับ
+- ตัวนับเก็บใน `CacheService` โดยใช้ SHA-256 ของชื่อผู้ใช้เป็น key และบันทึกเหตุการณ์ใน `System_Logs` ด้วยสถานะ `FAILED` / `BLOCKED`
+- ข้อจำกัด: Apps Script ไม่เห็น IP ของผู้ใช้ จึงจำกัดได้เฉพาะรายชื่อผู้ใช้ ผู้ที่รู้ชื่อผู้ใช้สามารถทำให้บัญชีนั้นถูกพักชั่วคราวได้ ถ้าต้องปลดล็อกทันทีให้รอครบ 15 นาที (ค่าอยู่ในค่าคงที่ `ACE_LOGIN_*` ใน `Code.gs`)
+- endpoint ฝั่ง server ไม่ส่งข้อความ exception ภายใน (เช่น ชื่อชีต/ช่วงเซลล์/stack) กลับไปที่หน้าเว็บแล้ว ข้อความที่ตั้งใจให้ผู้ใช้เห็นยังแสดงเหมือนเดิม (`aceUserError_`) ส่วน error อื่นจะแสดงข้อความทั่วไปและบันทึกรายละเอียดไว้ใน Executions log ของ Apps Script (`console.error`)
+- ทดสอบด้วย mock runtime ใน Node แล้ว ยังไม่ได้ deploy หรือทดสอบกับ Apps Script จริง
