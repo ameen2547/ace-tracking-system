@@ -181,6 +181,40 @@
       window.alert('สร้าง PDF ไม่สำเร็จ: ' + (error && error.message ? error.message : 'กรุณาลองใหม่'));
     }
   };
+  // แปลงข้อความในตารางเป็นตัวเลขจริงสำหรับ Excel เช่น "12,345 💎" -> 12345, "฿1,500" -> 1500, "45.5%" -> 45.5
+  window.aceReportCellValue_ = function (value) {
+    const text = String(value === null || value === undefined ? '' : value).trim();
+    const match = text.match(/^(?:#|฿)?\s*(-?[\d,]+(?:\.\d+)?)\s*(?:💎|฿|บาท|THB|%|วัน|天)?$/u);
+    if (!match) return text;
+    const digits = match[1].replace(/,/g, '');
+    if (/^-?0\d/.test(digits)) return text; // รหัสที่ขึ้นต้นด้วย 0 ให้คงเป็นข้อความ
+    const number = Number(digits);
+    return Number.isFinite(number) ? number : text;
+  };
+  // เพิ่มแถว "รวม" ให้คอลัมน์ที่เป็นตัวเลขทั้งหมด (ไม่รวมคอลัมน์อันดับ/ลำดับ/ร้อยละ)
+  window.aceReportMatrixForExcel_ = function (matrix) {
+    const rows = (matrix || []).map(row => row.slice());
+    if (rows.length < 2) return rows;
+    const header = rows[0];
+    const body = rows.slice(1).map(row => row.map(cell => window.aceReportCellValue_(cell)));
+    const width = Math.max.apply(null, rows.map(row => row.length));
+    const totals = new Array(width).fill('');
+    let hasTotal = false;
+    for (let col = 0; col < width; col++) {
+      const title = String(header[col] || '');
+      if (/อันดับ|ลำดับ|rank|排名|%|ร้อยละ|tier/i.test(title)) continue;
+      const values = body.map(row => row[col]).filter(cell => cell !== '' && cell !== undefined);
+      if (!values.length || !values.every(cell => typeof cell === 'number')) continue;
+      totals[col] = Math.round(values.reduce((sum, cell) => sum + cell, 0) * 100) / 100;
+      hasTotal = true;
+    }
+    if (hasTotal) {
+      const labelCol = totals.findIndex(cell => cell === '');
+      if (labelCol !== -1) totals[labelCol] = window.ACE_CURRENT_LANG === 'zh' ? '合计' : 'รวม';
+      body.push(totals);
+    }
+    return [header].concat(body);
+  };
   window.openACEReportTablePreview_ = function (options) {
     const config = options || {};
     const esc = window.aceEscapeHtml_;
@@ -216,7 +250,7 @@
           const workbook = window.XLSX.utils.book_new();
           sections.forEach((section,index) => {
             const sheetName = String(section.title || `Report ${index+1}`).replace(/[\\/?*\[\]:]/g, ' ').slice(0,31) || `Report ${index+1}`;
-            window.XLSX.utils.book_append_sheet(workbook, window.XLSX.utils.aoa_to_sheet(section.matrix), sheetName);
+            window.XLSX.utils.book_append_sheet(workbook, window.XLSX.utils.aoa_to_sheet(window.aceReportMatrixForExcel_(section.matrix)), sheetName);
           });
           window.XLSX.writeFile(workbook, filename + '.xlsx');
         };
