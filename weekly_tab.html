@@ -109,6 +109,14 @@
           </button>
         </div>
 
+        <div class="flex flex-col justify-end">
+          <button type="button" onclick="openWeeklyReportPreview_()"
+            class="mt-5 sm:mt-0 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shadow-md shadow-emerald-600/30 flex items-center space-x-1.5 active:scale-95">
+            <i class="fa-solid fa-file-arrow-down"></i>
+            <span>พรีวิวและดาวน์โหลดรายงาน</span>
+          </button>
+        </div>
+
         <!-- Language Switcher Button -->
         <div class="flex flex-col justify-end">
           <button id="btn-lang-toggle" onclick="toggleLanguage()"
@@ -1194,6 +1202,38 @@ function renderVJLeaderboard() {
   });
 
   filterVJTable();
+}
+
+function openWeeklyReportPreview_() {
+  if (typeof window.openACEReportTablePreview_ !== 'function') {
+    window.alert('ระบบพรีวิวรายงานยังโหลดไม่ครบ กรุณารีเฟรชหน้าแล้วลองอีกครั้ง');
+    return;
+  }
+  const sheet = document.getElementById('weekly-sheet-select')?.value || '';
+  const week = document.getElementById('weekly-week-select')?.value || '';
+  const topTeam = document.getElementById('kpi-top-team-val')?.textContent?.trim() || '-';
+  const topTeamAmount = document.getElementById('kpi-top-team-sub')?.textContent?.trim() || '0';
+  const topVJ = document.getElementById('kpi-top-vj-val')?.textContent?.trim() || '-';
+  const topVJAmount = document.getElementById('kpi-top-vj-sub')?.textContent?.trim() || '0';
+  const cards = [
+    { label: 'ยอด Diamond รวม', value: document.getElementById('kpi-total-diamonds-val')?.textContent?.trim() || '0' },
+    { label: 'ค่าเฉลี่ย Diamond ต่อวัน', value: document.getElementById('kpi-daily-avg-val')?.textContent?.trim() || '0' },
+    { label: 'ทีมอันดับ 1', value: topTeam, detail: topTeamAmount },
+    { label: 'VJ อันดับ 1', value: topVJ, detail: topVJAmount }
+  ];
+  window.openACEReportTablePreview_({
+    title: 'รายงานสรุปประจำสัปดาห์',
+    previewTitle: 'พรีวิวรายงานประจำสัปดาห์',
+    reportType: 'ACE Weekly Management Report',
+    period: `${sheet}${week ? ` · สัปดาห์ที่ ${week}` : ''}`,
+    filename: `ACE_Weekly_${sheet || 'report'}_W${week || 'all'}`,
+    orientation: 'landscape',
+    summaryCards: cards,
+    sections: [
+      { title: 'อันดับทีมประจำสัปดาห์', table: '#weekly-team-tbody' },
+      { title: 'อันดับ VJ ประจำสัปดาห์', table: '#weekly-vj-tbody' }
+    ]
+  });
 }
 
 

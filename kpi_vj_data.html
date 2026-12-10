@@ -5,6 +5,7 @@
   <title>ACE KPI Tracking & Report System</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -60,12 +61,8 @@
           </button>
         </div>
 
-        <!-- EXPORTS -->
-        <button onclick="exportFullExcelReport()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-3 py-2 rounded-xl shadow-lg transition flex items-center gap-1">
-          📊 Excel
-        </button>
-        <button onclick="exportFullPDFReport()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium px-3 py-2 rounded-xl shadow-lg transition flex items-center gap-1">
-          📄 PDF
+        <button onclick="openKPIReportPreview()" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-lg transition flex items-center gap-2">
+          👁️ พรีวิวและดาวน์โหลดรายงาน
         </button>
       </div>
     </div>
@@ -585,7 +582,14 @@
       });
 
       const ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
-      XLSX.utils.book_append_sheet(wb, ws1, "ภาพรวมและรายทีม");
+      XLSX.utils.book_append_sheet(wb, ws1, "Summary");
+
+      const teamData = [["Rank", "Team", "VJ Count", "Diamond Total", "Target Total", "Achievement"]];
+      globalData.teamList.forEach((t, i) => {
+        const rate = t.totalTarget > 0 ? Math.round((t.totalDiamonds / t.totalTarget) * 100) : 0;
+        teamData.push([i + 1, t.team, t.vjCount, t.totalDiamonds, t.totalTarget, `${rate}%`]);
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(teamData), "Team Performance");
 
       const sheet2Data = [
         ["ลำดับ", "ชื่อ VJ", "TikTok ID", "สังกัดทีม", "เป้าหมาย (KPI)", "ยอดทำได้จริง", "เฉลี่ย/วันทำงาน", "% Achievement", "วันทำงาน", "วันลา"]
@@ -596,7 +600,11 @@
       });
 
       const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
-      XLSX.utils.book_append_sheet(wb, ws2, "สรุปรายบุคคล (VJ)");
+      XLSX.utils.book_append_sheet(wb, ws2, "Detailed VJ");
+
+      const top10Data = [["Rank", "VJ", "TikTok ID", "Team", "Target", "Actual", "Achievement"]];
+      [...globalData.vjList].sort((a,b) => (Number(b.actual)||0) - (Number(a.actual)||0)).slice(0,10).forEach((v, i) => top10Data.push([i + 1, v.name, v.tiktokId || '', v.team, v.target, v.actual, `${v.rate}%`]));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(top10Data), "Top 10 VJ");
 
       const sheet3Header = ["ลำดับ", "ชื่อ VJ", "สังกัดทีม"];
       for (let d = 1; d <= 31; d++) sheet3Header.push(`วันที่ ${d}`);
@@ -611,12 +619,34 @@
       });
 
       const ws3 = XLSX.utils.aoa_to_sheet(sheet3Data);
-      XLSX.utils.book_append_sheet(wb, ws3, "ยอดรายวัน 31 วัน (Raw Data)");
+      XLSX.utils.book_append_sheet(wb, ws3, "Daily Breakdown");
 
       XLSX.writeFile(wb, `ACE_KPI_Report_${monthName.replace(/\s+/g, '_')}.xlsx`);
     }
 
+    function openKPIReportPreview() {
+      if (!globalData) return alert('ไม่พบข้อมูลสำหรับพรีวิว');
+      const esc = window.aceEscapeHtml_;
+      const summary = globalData.summary || {};
+      const month = String(globalData.sheetName || 'Report');
+      const teams = globalData.teamList || [];
+      const vjs = globalData.vjList || [];
+      const teamRows = teams.map((t,i) => `<tr><td class="ace-report-rank">#${i+1}</td><td>${esc(t.team)}</td><td class="ace-report-num">${esc(t.vjCount)}</td><td class="ace-report-num">${Number(t.totalDiamonds||0).toLocaleString()} 💎</td><td class="ace-report-num">${Number(t.totalTarget||0).toLocaleString()}</td><td class="ace-report-num">${Number(t.totalTarget)>0?Math.round(t.totalDiamonds/t.totalTarget*100):0}%</td></tr>`).join('');
+      const sortedVjs = [...vjs].sort((a,b)=>(Number(b.actual)||0)-(Number(a.actual)||0));
+      const topCards = sortedVjs.slice(0,10).map((v,i)=>`<div class="ace-report-top-card"><div><strong><span class="ace-report-rank">#${i+1}</span> ${esc(v.name)}</strong><small>ทีม: ${esc(v.team)} · TikTok: ${v.tiktokId?'@'+esc(String(v.tiktokId).replace(/^@/,'')):'-'}</small></div><span class="ace-report-top-score">${Number(v.actual||0).toLocaleString()} 💎</span></div>`).join('');
+      const vjRows = vjs.map((v,i)=>`<tr><td class="ace-report-rank">#${i+1}</td><td><strong>${esc(v.name)}</strong></td><td>${v.tiktokId?'@'+esc(String(v.tiktokId).replace(/^@/,'')):'-'}</td><td>${esc(v.team)}</td><td class="ace-report-num">${Number(v.workDays||0)}</td><td class="ace-report-num">${Number(v.target||0).toLocaleString()}</td><td class="ace-report-num">${Number(v.actual||0).toLocaleString()} 💎</td><td class="ace-report-num">${Number(v.rate||0)}%</td></tr>`).join('');
+      const now = new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'}).format(new Date());
+      const html = `<header class="ace-report-header"><div class="ace-report-brand"><div class="ace-report-logo">ACE</div><div><strong>ACE LIVE TRACKING</strong><span>Official KPI Management Report</span></div></div><div class="ace-report-meta">แผ่นงาน: ${esc(month)}<br>วันที่จัดทำ: ${esc(now)}<br>ผู้จัดทำ: ACE Tracking</div></header><h1 class="ace-report-title">รายงานสรุปผลงาน KPI ประจำเดือน</h1><p class="ace-report-subtitle">ประจำเดือน ${esc(month)} · ผลการดำเนินงานรายทีมและรายบุคคล</p><section class="ace-report-kpis"><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">ยอด Diamond รวม</span><strong class="ace-report-kpi-value">${Number(summary.totalDiamonds||0).toLocaleString()} 💎</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">เป้าหมายรวม</span><strong class="ace-report-kpi-value">${Number(summary.totalTarget||0).toLocaleString()}</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">ความสำเร็จรวม</span><strong class="ace-report-kpi-value">${Number(summary.overallRate||0)}%</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">จำนวน VJ</span><strong class="ace-report-kpi-value">${Number(summary.vjCount||vjs.length)} คน</strong></div></section><section class="ace-report-section"><h2 class="ace-report-purple">1. สรุปผลการดำเนินงานแยกตามทีม (TEAM PERFORMANCE SUMMARY)</h2><table class="ace-report-table"><thead><tr><th>อันดับ</th><th>ทีม</th><th>จำนวน VJ</th><th>ยอด Diamond</th><th>เป้าหมายรวม</th><th>Achievement</th></tr></thead><tbody>${teamRows}</tbody></table></section><section class="ace-report-section"><h2 class="ace-report-orange">2. อันดับ TOP 10 VJ ประจำเดือน (TOP 10 VJ LEADERBOARD)</h2><div class="ace-report-top-grid">${topCards}</div></section><section class="ace-report-section"><h2>3. รายละเอียดผลงาน VJ รายบุคคล (DETAILED VJ PERFORMANCE)</h2><table class="ace-report-table"><thead><tr><th>อันดับ</th><th>ชื่อ VJ</th><th>TikTok ID</th><th>ทีม</th><th>วันทำงาน</th><th>เป้าหมาย KPI</th><th>ยอด Diamond</th><th>Achievement</th></tr></thead><tbody>${vjRows}</tbody></table></section><section class="ace-report-signatures"><div class="ace-report-signature"><strong>ผู้จัดทำ (Prepared By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้ตรวจสอบ (Verified By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้รับทราบ (Acknowledged By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้อนุมัติ (Approved By)</strong><span></span>วันที่ ____ / ____ / ____</div></section><footer class="ace-report-footer"><span>ACE LIVE Tracking System © Official KPI Report</span><span>เอกสารสำหรับใช้ภายในองค์กร</span></footer>`;
+      window.openACEReportPreview_({ title:'พรีวิวรายงาน KPI ประจำเดือน', orientation:'landscape', html, onExport:(format,paper)=>{
+        if(format==='excel') { exportFullExcelReport(); return; }
+        const filename = `ACE_KPI_Report_${month.replace(/[^\w-]+/g,'_')}`;
+        window.exportACEReportDocument_({format, paper, filename, orientation:'landscape'});
+      }});
+    }
+
     function exportFullPDFReport() {
+      openKPIReportPreview();
+      return;
       if (!globalData) return alert('ไม่พบข้อมูลสำหรับ Export');
       const printWin = window.open('', '_blank');
       const summary = globalData.summary;

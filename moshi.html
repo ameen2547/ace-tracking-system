@@ -60,6 +60,8 @@
     .ace-side-item { display: flex; width: 100%; align-items: center; gap: .75rem; border-radius: .75rem; padding: .7rem .8rem; text-align: left; font-size: .78rem; font-weight: 600; color: #cbd5e1; transition: background .15s ease, color .15s ease; }
     .ace-side-item:hover { background: rgba(51,65,85,.65); color: #fff; }
     .ace-side-item.is-active { background: #4f46e5; color: #fff; box-shadow: 0 8px 20px rgba(79,70,229,.2); }
+    #ace-sidebar-toggle { min-width:44px; min-height:44px; border:1px solid rgba(255,255,255,.18); border-radius:14px; background:linear-gradient(135deg,#25344d,#171d37); color:#fff; box-shadow:0 8px 22px rgba(0,0,0,.22); transition:transform .16s ease,background .16s ease; }
+    #ace-sidebar-toggle:hover { transform:translateY(-1px); background:linear-gradient(135deg,#4f46e5,#3730a3); }
     @media (max-width: 1023px) {
       body { padding-left: 0; }
       body.ace-sidebar-collapsed { padding-left: 0; }
@@ -168,10 +170,10 @@
       <div class="ace-sidebar-brand-copy"><div class="font-black tracking-wide text-white">ACE TRACKING</div><div class="text-[10px] text-slate-500">เมนูระบบ</div></div>
       <button type="button" class="ace-sidebar-brand-toggle ml-auto text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800" onclick="toggleAceSidebar()" aria-label="ย่อหรือขยายเมนู" title="ย่อหรือขยายเมนู"><i class="fa-solid fa-angles-left"></i></button>
     </div>
-    <div id="ace-dashboard-user-card" class="mx-3 my-3 flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-3">
+    <button type="button" id="ace-dashboard-user-card" onclick="window.openACEUserProfile_()" aria-label="ดูรายละเอียดโปรไฟล์ผู้ใช้" class="mx-3 my-3 flex w-[calc(100%-1.5rem)] items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-3 text-left transition hover:border-indigo-500 hover:bg-slate-800/90">
       <img id="ace-dashboard-current-user-avatar" src="https://ui-avatars.com/api/?name=ACE&background=4f46e5&color=fff&bold=true" alt="รูปโปรไฟล์ผู้ใช้" class="h-9 w-9 shrink-0 rounded-full object-cover" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=ACE&background=4f46e5&color=fff&bold=true'">
-      <div id="ace-dashboard-user-copy" class="min-w-0"><div id="ace-dashboard-current-user-name" class="truncate text-xs font-bold text-white">กำลังตรวจสอบเซสชัน...</div><div id="ace-dashboard-current-user-role" class="mt-1 truncate text-[10px] text-slate-400">ยังไม่พบผู้ใช้ที่เข้าสู่ระบบ</div></div>
-    </div>
+      <div id="ace-dashboard-user-copy" class="min-w-0 flex-1"><div id="ace-dashboard-current-user-name" class="truncate text-xs font-bold text-white">กำลังตรวจสอบเซสชัน...</div><div id="ace-dashboard-current-user-role" class="mt-1 truncate text-[10px] text-slate-400">ยังไม่พบผู้ใช้ที่เข้าสู่ระบบ</div></div><i class="fa-solid fa-chevron-right text-[10px] text-slate-500" aria-hidden="true"></i>
+    </button>
     <div id="ace-dashboard-clock" class="mx-3 mb-3 flex items-center gap-2 rounded-xl border border-indigo-400/20 bg-indigo-500/10 px-3 py-2.5">
       <i class="fa-regular fa-clock text-lg text-indigo-300"></i>
       <div id="ace-dashboard-clock-copy"><div id="ace-dashboard-clock-time" class="font-mono text-sm font-bold tracking-wider text-white">--:--:--</div><div id="ace-dashboard-clock-date" class="mt-0.5 text-[10px] text-slate-400">กำลังโหลดเวลา</div></div>
@@ -406,8 +408,7 @@
           <details id="main-toolbar-more" class="relative z-[50]">
             <summary class="list-none cursor-pointer bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md select-none"><i class="fa-solid fa-ellipsis"></i><span>เพิ่มเติม</span><i class="fa-solid fa-chevron-down text-[9px]"></i></summary>
             <div class="absolute right-0 top-full mt-2 z-[50] min-w-52 p-2 rounded-xl border border-slate-200 bg-white shadow-xl flex flex-col gap-1">
-              <button onclick="openExportModal('excel')" class="text-left text-slate-700 hover:bg-emerald-50 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-file-excel text-emerald-600"></i><span id="ui-excel-btn">ส่งออก Excel</span></button>
-              <button onclick="openExportModal('pdf')" class="text-left text-slate-700 hover:bg-rose-50 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-file-pdf text-rose-600"></i><span id="ui-pdf-btn">ส่งออก PDF</span></button>
+              <button onclick="openExportModal('preview')" class="text-left text-slate-700 hover:bg-indigo-50 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-file-circle-check text-indigo-600"></i><span id="ui-export-preview-btn">พรีวิวและดาวน์โหลดรายงาน</span></button>
               <button onclick="takePageScreenshot()" class="text-left text-slate-700 hover:bg-violet-50 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-camera text-violet-600"></i><span id="ui-screenshot-btn">แคปภาพหน้าจอ</span></button>
               <button onclick="openTeamTextSummaryModal()" class="text-left text-slate-700 hover:bg-cyan-50 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-comment-dots text-cyan-600"></i><span id="ui-team-summary-text-btn">สรุปข้อความทีม</span></button>
               <div class="toolbar-kpi-actions flex flex-col gap-1"></div>
@@ -1622,16 +1623,9 @@
         <span>เครื่องมือลองคำนวณโบนัส</span>
       </button>
 
-            <button onclick="exportMCBonusExcel()"
-        class="flex items-center space-x-1.5 bg-emerald-800/90 hover:bg-emerald-700 text-emerald-200 font-bold px-3 py-2 rounded-xl text-xs border border-emerald-600/40 transition active:scale-95">
-        <i class="fa-solid fa-file-excel"></i>
-        <span>Export Excel</span>
-      </button>
-
-            <button onclick="exportMCBonusPDF()"
-        class="flex items-center space-x-1.5 bg-rose-900/90 hover:bg-rose-800 text-rose-200 font-bold px-3 py-2 rounded-xl text-xs border border-rose-600/40 transition active:scale-95">
-        <i class="fa-solid fa-file-pdf"></i>
-        <span>Export PDF</span>
+            <button onclick="openMCBonusReportPreview()"
+        class="flex items-center space-x-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-md transition active:scale-95">
+        <i class="fa-solid fa-eye"></i><span>พรีวิวและดาวน์โหลดรายงาน</span>
       </button>
           </div>
         </div>
@@ -3647,52 +3641,115 @@ if (viewName === 'monthly-stats') {
 
       // Filter and Calculate Range Totals for VJs (Excludes HR, Trainee, Resigned)
       let grandTotalDiamond = 0;
+      const reportTargets = Object.create(null);
+      Object.keys(rawSheetData.kpiTargets || {}).forEach(key => {
+        reportTargets[String(key || '').trim().replace(/\s+/g, ' ').toLowerCase()] = Number(String(rawSheetData.kpiTargets[key] || '').replace(/,/g, '')) || 0;
+      });
       const exportRows = filteredRows.map(row => {
         const teamName = row[0] || '-';
         const shiftName = row[1] || '-';
         const vjName = row[4] || '-';
 
         let rangeSum = 0;
+        let liveDays = 0;
         for (let d = startDay; d <= endDay; d++) {
           const colIdx = 6 + (d - 1);
-          const val = parseFloat(String(row[colIdx] || '0').replace(/,/g, '')) || 0;
+          const rawValue = String(row[colIdx] || '').trim();
+          const normalizedValue = rawValue.toLowerCase();
+          const val = parseFloat(rawValue.replace(/,/g, '')) || 0;
           rangeSum += val;
+          if (rawValue && normalizedValue !== '0' && normalizedValue !== 'off' && normalizedValue !== 'holiday') liveDays++;
         }
 
         grandTotalDiamond += rangeSum;
-        return { teamName, shiftName, vjName, rangeSum };
+        const profileKey = String(vjName).trim().replace(/\s+/g, ' ').toLowerCase();
+        const profile = rawSheetData.vjProfileDetails?.[profileKey] || {};
+        const monthlyTarget = reportTargets[profileKey] || 0;
+        const rangeTarget = monthlyTarget * ((endDay - startDay + 1) / numDaysInMonth);
+        return { teamName, shiftName, vjName, rangeSum, liveDays, rangeTarget, achievedRate: rangeTarget ? (rangeSum / rangeTarget) * 100 : 0, tiktokId: String(profile.tiktokId || '').replace(/^@/, '').trim() };
       });
 
-      if (pendingExportType === 'excel') {
-        exportToExcelFile(exportRows, grandTotalDiamond, dateRangeLabel);
-      } else {
-        exportToPDFFile(exportRows, grandTotalDiamond, dateRangeLabel, targetLang);
-      }
+      const reportHtml = buildACEManagementReportHtml_(exportRows, grandTotalDiamond, dateRangeLabel, endDay - startDay + 1);
+      window.openACEReportPreview_({
+        title: 'ตัวอย่างรายงานยอด ACE Tracking',
+        html: reportHtml,
+        onExport: (format, paper) => {
+          if (format === 'excel') exportToExcelFile(exportRows, grandTotalDiamond, dateRangeLabel);
+          else if (format === 'word') exportACEReportWord_(paper, dateRangeLabel);
+          else exportACEReportPdf_(paper, dateRangeLabel, 'portrait');
+        }
+      });
+    }
+
+    function buildACEManagementReportHtml_(dataRows, total, dateLabel, periodDays) {
+      const esc = window.aceEscapeHtml_;
+      const teamMap = Object.create(null);
+      dataRows.forEach(row => {
+        const team = String(row.teamName || '-');
+        if (!teamMap[team]) teamMap[team] = { teamName: team, count: 0, total: 0 };
+        teamMap[team].count += 1;
+        teamMap[team].total += Number(row.rangeSum) || 0;
+      });
+      const teams = Object.values(teamMap).sort((a, b) => b.total - a.total);
+      const sortedVjs = [...dataRows].sort((a, b) => (Number(b.rangeSum) || 0) - (Number(a.rangeSum) || 0));
+      const days = Math.max(1, Number(periodDays) || 1);
+      const currentDate = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }).format(new Date());
+      const preparedBy = document.getElementById('ace-dashboard-current-user-name')?.textContent || 'ACE Admin';
+      const teamRows = teams.map((team, index) => `<tr><td class="ace-report-rank">#${index + 1}</td><td>${esc(team.teamName)}</td><td class="ace-report-num">${team.count} คน</td><td class="ace-report-num">${formatNumber(team.total)} 💎</td><td class="ace-report-num">${formatNumber(team.count ? team.total / team.count : 0)}</td><td class="ace-report-num">${total ? (team.total / total * 100).toFixed(1) : '0.0'}%</td></tr>`).join('');
+      const topCards = sortedVjs.slice(0, 10).map((row, index) => `<div class="ace-report-top-card"><div><strong><span class="ace-report-rank">#${index + 1}</span> ${esc(row.vjName)}</strong><small>ทีม: ${esc(row.teamName)} · TikTok: ${row.tiktokId ? '@' + esc(row.tiktokId) : '-'}</small></div><span class="ace-report-top-score">${formatNumber(row.rangeSum)} 💎</span></div>`).join('');
+      const vjRows = sortedVjs.map((row, index) => `<tr><td class="ace-report-rank">#${index + 1}</td><td><strong>${esc(row.vjName)}</strong></td><td>${row.tiktokId ? '@' + esc(row.tiktokId) : '-'}</td><td>${esc(row.teamName)}</td><td>${esc(row.liveDays)} วัน</td><td class="ace-report-num">${row.rangeTarget ? formatNumber(row.rangeTarget) + ' 💎' : '-'}</td><td class="ace-report-num">${formatNumber(row.rangeSum)} 💎</td><td class="ace-report-num">${row.rangeTarget ? Number(row.achievedRate || 0).toFixed(0) + '%' : '-'}</td></tr>`).join('');
+      const topTeam = teams[0] ? teams[0].teamName : '-';
+      const topVJ = sortedVjs[0] ? sortedVjs[0].vjName : '-';
+      const averagePerDay = total / days;
+      return `<header class="ace-report-header"><div class="ace-report-brand"><div class="ace-report-logo">ACE</div><div><strong>ACE LIVE TRACKING</strong><span>Official Management Report</span></div></div><div class="ace-report-meta">แผ่นงาน: ${esc(currentSheetName)}<br>วันที่จัดทำ: ${esc(currentDate)}<br>ผู้จัดทำ: ${esc(preparedBy)}</div></header><h1 class="ace-report-title">รายงานสรุปผลการปฏิบัติงานและยอด Diamond</h1><p class="ace-report-subtitle">ช่วงรายงาน: ${esc(dateLabel)} · ข้อมูลจากแผ่นงาน ${esc(currentSheetName)}</p><section class="ace-report-kpis"><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">ยอด DIAMOND รวมทั้งหมด</span><strong class="ace-report-kpi-value">${formatNumber(total)} 💎</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">ทีมอันดับ 1</span><strong class="ace-report-kpi-value">${esc(topTeam)}</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">VJ MVP ประจำช่วง</span><strong class="ace-report-kpi-value">${esc(topVJ)}</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">ยอดเฉลี่ย / วัน</span><strong class="ace-report-kpi-value">${formatNumber(averagePerDay)} 💎</strong></div></section><section class="ace-report-section"><h2 class="ace-report-purple">1. สรุปผลการดำเนินงานแยกตามทีม (TEAM PERFORMANCE SUMMARY)</h2><table class="ace-report-table"><thead><tr><th>อันดับ</th><th>ทีม / ห้อง LIVE</th><th class="ace-report-num">จำนวน VJ</th><th class="ace-report-num">ยอดรวม Diamond</th><th class="ace-report-num">เฉลี่ยต่อคน</th><th class="ace-report-num">สัดส่วน</th></tr></thead><tbody>${teamRows || '<tr><td colspan="6">ไม่มีข้อมูล</td></tr>'}</tbody></table></section><section class="ace-report-section"><h2 class="ace-report-orange">2. อันดับ TOP 10 VJ ประจำช่วงรายงาน (TOP 10 VJ LEADERBOARD)</h2><div class="ace-report-top-grid">${topCards || '<p>ไม่มีข้อมูล</p>'}</div></section><section class="ace-report-section"><h2>3. รายละเอียดผลงาน VJ รายบุคคล (DETAILED VJ PERFORMANCE)</h2><table class="ace-report-table"><thead><tr><th>อันดับ</th><th>ชื่อ VJ</th><th>TikTok ID</th><th>สังกัดทีม</th><th>วัน LIVE</th><th class="ace-report-num">เป้า KPI*</th><th class="ace-report-num">ยอด Diamond</th><th class="ace-report-num">% สำเร็จ</th></tr></thead><tbody>${vjRows || '<tr><td colspan="8">ไม่มีข้อมูล</td></tr>'}</tbody><tfoot><tr><th colspan="6" class="ace-report-num">ยอด Diamond รวม</th><th colspan="2" class="ace-report-num">${formatNumber(total)} 💎</th></tr></tfoot></table><p class="ace-report-subtitle">* เป้า KPI คำนวณตามเป้ารายเดือนเดิมเฉลี่ยต่อวันและคูณจำนวนวันในช่วงรายงาน; แสดง “-” เมื่อไม่มีเป้าหมายที่บันทึกไว้</p></section><section class="ace-report-signatures"><div class="ace-report-signature"><strong>ผู้จัดทำ (Prepared By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้ตรวจสอบ (Verified By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้รับทราบ (Acknowledged By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้อนุมัติ (Approved By)</strong><span></span>วันที่ ____ / ____ / ____</div></section><footer class="ace-report-footer"><span>ACE LIVE Tracking System © Official Management Report</span><span>เอกสารสำหรับใช้ภายในองค์กร</span></footer>`;
+    }
+
+    function exportACEReportPdf_(paper, dateLabel, orientation) {
+      if (!window.exportACEReportDocument_ || !paper) { showToast('ไม่สามารถเตรียมไฟล์ PDF ได้', 'error'); return; }
+      const filename = `ACE_Management_${String(currentSheetName || 'Report').replace(/[^\w-]+/g,'_')}_${String(dateLabel).replace(/[^\w-]+/g,'_')}`;
+      window.exportACEReportDocument_({ format: 'pdf', paper, filename, orientation: orientation || 'portrait' });
+    }
+
+    function exportACEReportWord_(paper, dateLabel) {
+      if (!paper || !window.exportACEReportDocument_) return;
+      const filename = `ACE_Management_${String(currentSheetName || 'Report').replace(/[^\w-]+/g,'_')}_${String(dateLabel).replace(/[^\w-]+/g,'_')}`;
+      window.exportACEReportDocument_({ format: 'word', paper, filename });
+      showToast('ดาวน์โหลด Word เรียบร้อยแล้ว','success');
     }
 
     function exportToExcelFile(dataRows, total, dateLabel) {
-      const excelData = dataRows.map((r, i) => ({
-        'No.': i + 1,
-        'Team': r.teamName,
-        'VJ Name': r.vjName,
-        'Shift': r.shiftName,
-        'Diamond Sum': r.rangeSum
-      }));
-
-      excelData.push({
-        'No.': 'TOTAL',
-        'Team': '-',
-        'VJ Name': '-',
-        'Shift': '-',
-        'Diamond Sum': total
-      });
-
-      const ws = XLSX.utils.json_to_sheet(excelData);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Performance_Summary");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['ACE LIVE TRACKING - OFFICIAL MANAGEMENT REPORT'], ['Sheet', currentSheetName || ''], ['Period', dateLabel], ['Total Diamonds', total], ['VJ Count', dataRows.length]]), 'Summary');
+      const teamMap = Object.create(null);
+      dataRows.forEach(row => { const key=String(row.teamName||'-'); if(!teamMap[key]) teamMap[key]={Team:key,VJ_Count:0,Diamond_Total:0}; teamMap[key].VJ_Count++; teamMap[key].Diamond_Total+=Number(row.rangeSum)||0; });
+      const teams = Object.values(teamMap).sort((a,b)=>b.Diamond_Total-a.Diamond_Total).map((row,index)=>({Rank:index+1,...row,Average_Per_VJ:row.VJ_Count?row.Diamond_Total/row.VJ_Count:0,Share_Percent:total?(row.Diamond_Total/total*100):0}));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(teams), 'Team Performance');
+      const rankedVjs = [...dataRows].sort((a,b)=>(Number(b.rangeSum)||0)-(Number(a.rangeSum)||0));
+      const detailedVJRows = rankedVjs.map((row,index)=>({Rank:index+1,'VJ Name':row.vjName,'TikTok ID':row.tiktokId ? '@'+row.tiktokId : '',Team:row.teamName,'Live Days':row.liveDays,'KPI Target':row.rangeTarget,Achievement_Percent:row.rangeTarget?row.achievedRate:'',Shift:row.shiftName,'Diamond Sum':row.rangeSum}));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailedVJRows.slice(0,10)), 'Top 10 VJ');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailedVJRows), 'Detailed VJ');
 
-      XLSX.writeFile(wb, `ACE_Tracking_${currentSheetName}_${dateLabel.replace(/[\/\s()]/g, '_')}.xlsx`);
+      XLSX.writeFile(wb, `ACE_Tracking_${String(currentSheetName || 'Report').replace(/[^\w-]+/g, '_')}_${dateLabel.replace(/[\/\s()]/g, '_')}.xlsx`);
       showToast('ดาวน์โหลดไฟล์ Excel เรียบร้อยแล้ว!', 'success');
+    }
+
+    function exportToWordFile(dataRows, total, dateLabel, lang) {
+      const labels = {
+        th: { title: 'รายงานสรุปผลงาน ACE LIVE Tracking', period: 'ช่วงเวลา', sheet: 'แผ่นงาน', team: 'ทีม', vj: 'ชื่อ VJ', shift: 'กะ', diamond: 'ยอด Diamond', total: 'ยอดรวมทั้งสิ้น' },
+        en: { title: 'ACE LIVE Tracking Executive Report', period: 'Period', sheet: 'Sheet', team: 'Team', vj: 'VJ Name', shift: 'Shift', diamond: 'Diamond Total', total: 'Grand Total' },
+        zh: { title: 'ACE 直播追踪业绩总结报告', period: '时间段', sheet: '工作表', team: '团队', vj: 'VJ 名称', shift: '班次', diamond: '钻石总数', total: '总计' }
+      };
+      const text = labels[lang] || labels.th;
+      const escape = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+      const rows = dataRows.map((row, index) => `<tr><td>${index + 1}</td><td>${escape(row.teamName)}</td><td>${escape(row.vjName)}</td><td>${escape(row.shiftName)}</td><td>${formatNumber(row.rangeSum)}</td></tr>`).join('');
+      const html = `<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;color:#172033}h1{text-align:center;color:#312e81}p{text-align:center;color:#475569}table{width:100%;border-collapse:collapse;font-size:11pt}th,td{border:1px solid #94a3b8;padding:7px}th{background:#e2e8f0}tfoot{font-weight:bold;background:#f1f5f9}</style></head><body><h1>${text.title}</h1><p>${text.period}: ${escape(dateLabel)} · ${text.sheet}: ${escape(currentSheetName)}</p><table><thead><tr><th>#</th><th>${text.team}</th><th>${text.vj}</th><th>${text.shift}</th><th>${text.diamond}</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="4" style="text-align:right">${text.total}</td><td>${formatNumber(total)}</td></tr></tfoot></table></body></html>`;
+      const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `ACE_Tracking_${String(currentSheetName || 'Report').replace(/[^\w-]+/g, '_')}_${dateLabel.replace(/[\/\s()]/g, '_')}.doc`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      showToast('ดาวน์โหลดไฟล์ Word เรียบร้อยแล้ว!', 'success');
     }
 
     function exportToPDFFile(dataRows, total, dateLabel, lang) {
@@ -3703,6 +3760,7 @@ if (viewName === 'monthly-stats') {
       };
 
       const langObj = titles[lang] || titles.th;
+      const escape = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 
       const pdfContainer = document.createElement('div');
       pdfContainer.style.padding = '20px';
@@ -3711,7 +3769,7 @@ if (viewName === 'monthly-stats') {
       let tableHTML = `
         <div style="text-align: center; margin-bottom: 20px;">
           <h2 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 0;">${langObj.title}</h2>
-          <p style="font-size: 12px; color: #64748b; margin-top: 5px;">${langObj.date} <strong>${dateLabel}</strong> | Sheet: <strong>${currentSheetName}</strong></p>
+          <p style="font-size: 12px; color: #64748b; margin-top: 5px;">${langObj.date} <strong>${escape(dateLabel)}</strong> | Sheet: <strong>${escape(currentSheetName)}</strong></p>
         </div>
 
         <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
@@ -3731,9 +3789,9 @@ if (viewName === 'monthly-stats') {
         tableHTML += `
           <tr style="border-bottom: 1px solid #e2e8f0; ${i % 2 === 0 ? 'background-color: #f8fafc;' : ''}">
             <td style="padding: 6px; text-align: center;">${i + 1}</td>
-            <td style="padding: 6px;">${r.teamName}</td>
-            <td style="padding: 6px; font-weight: bold;">${r.vjName}</td>
-            <td style="padding: 6px; text-align: center;">${r.shiftName}</td>
+            <td style="padding: 6px;">${escape(r.teamName)}</td>
+            <td style="padding: 6px; font-weight: bold;">${escape(r.vjName)}</td>
+            <td style="padding: 6px; text-align: center;">${escape(r.shiftName)}</td>
             <td style="padding: 6px; text-align: right; font-weight: bold; color: #e11d48;">${formatNumber(r.rangeSum)}</td>
           </tr>
         `;
@@ -3752,17 +3810,8 @@ if (viewName === 'monthly-stats') {
 
       pdfContainer.innerHTML = tableHTML;
 
-      const opt = {
-        margin:       10,
-        filename:     `ACE_Report_${currentSheetName}.pdf`,
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2 },
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      };
-
-      html2pdf().set(opt).from(pdfContainer).save().then(() => {
-        showToast('ส่งออกไฟล์ PDF เรียบร้อยแล้ว!', 'success');
-      });
+      window.exportACEElementPdf_(pdfContainer, `ACE_Report_${currentSheetName}`, 'portrait');
+      showToast('กำลังสร้างไฟล์ PDF ขนาด A4...', 'success');
     }
 
     function openScoreTableModalProtected() {
@@ -4212,11 +4261,11 @@ if (viewName === 'monthly-stats') {
       const moreSummary = document.querySelector('#main-toolbar-more summary span');
       if (moreSummary) moreSummary.textContent = lang === 'zh' ? '更多' : (lang === 'en' ? 'More' : 'เพิ่มเติม');
       const moreText = {
-        th: { excel:'ส่งออก Excel', pdf:'ส่งออก PDF', screenshot:'แคปภาพหน้าจอ', team:'สรุปข้อความทีม' },
-        en: { excel:'Export Excel', pdf:'Export PDF', screenshot:'Capture screenshot', team:'Team summary text' },
-        zh: { excel:'导出 Excel', pdf:'导出 PDF', screenshot:'截取屏幕', team:'团队总结文本' }
+        th: { preview:'พรีวิวและดาวน์โหลดรายงาน', screenshot:'แคปภาพหน้าจอ', team:'สรุปข้อความทีม' },
+        en: { preview:'Preview and download report', screenshot:'Capture screenshot', team:'Team summary text' },
+        zh: { preview:'预览并下载报告', screenshot:'截取屏幕', team:'团队总结文本' }
       }[lang] || {};
-      [['ui-excel-btn','excel'],['ui-pdf-btn','pdf'],['ui-screenshot-btn','screenshot'],['ui-team-summary-text-btn','team']].forEach(([id,key])=>{const el=document.getElementById(id);if(el&&moreText[key])el.textContent=moreText[key];});
+      [['ui-export-preview-btn','preview'],['ui-screenshot-btn','screenshot'],['ui-team-summary-text-btn','team']].forEach(([id,key])=>{const el=document.getElementById(id);if(el&&moreText[key])el.textContent=moreText[key];});
       document.querySelectorAll('#ace-app-sidebar .ace-sidebar-section').forEach((section,index) => {
         const th = ['หน้าหลัก','รายงานและเครื่องมือ','จัดการ MC ในหน้านี้'];
         const zh = ['首页','报表与工具','本页 MC 管理'];
@@ -6465,14 +6514,7 @@ function renderMonthlyLowKpiTable(vjList) {
 function exportMonthlyStatsPDF() {
   const element = document.getElementById('view-monthly-stats');
   if (!element) return;
-  const opt = {
-    margin: 0.3,
-    filename: `Monthly_Stats_Summary_${currentSheetName || 'Dashboard'}.pdf`,
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true },
-    jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
-  };
-  html2pdf().set(opt).from(element).save();
+  window.exportACEElementPdf_(element, `Monthly_Stats_Summary_${currentSheetName || 'Dashboard'}`, 'landscape');
 }
 
 function exportMonthlyStatsScreenshot() {
@@ -6820,14 +6862,7 @@ function exportWeeklyStatsPDF() {
   if (!element) return;
   const selectedWeek = document.getElementById('weekly-week-select')?.value || '1';
   const sheetLabel   = currentSheetName || 'Dashboard';
-  const opt = {
-    margin  : 0.3,
-    filename: `Weekly_Stats_W${selectedWeek}_${sheetLabel}.pdf`,
-    image   : { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true },
-    jsPDF   : { unit: 'in', format: 'a4', orientation: 'landscape' }
-  };
-  html2pdf().set(opt).from(element).save();
+  window.exportACEElementPdf_(element, `Weekly_Stats_W${selectedWeek}_${sheetLabel}`, 'landscape');
 }
 
 var cachedVJComparisonData = null;
@@ -7985,6 +8020,22 @@ function runInteractiveBonusCalc() {
 
 
 // 7. ระบบ Export ข้อมูล (Excel & PDF)
+function openMCBonusReportPreview() {
+  const report = currentMCBonusData;
+  const rows = report && Array.isArray(report.dailyBreakdown) ? report.dailyBreakdown : [];
+  if (!rows.length) { alert('ไม่มีข้อมูลสำหรับพรีวิว กรุณาคำนวณโบนัสก่อน'); return; }
+  const esc = window.aceEscapeHtml_;
+  const date = String(report.selectedDateStr || 'Daily');
+  const mcCount = new Set(rows.map(row => String(row.mcName || '').trim()).filter(Boolean)).size;
+  const tableRows = rows.map((row,index) => `<tr><td class="ace-report-rank">#${index+1}</td><td>${esc(row.date)}</td><td>${esc(row.mcName)}</td><td>${esc(row.effectiveTeam)}</td><td>${row.isCover?'แทนห้อง':'ประจำ'}</td><td class="ace-report-num">${Number(row.teamScore||0).toLocaleString()} 💎</td><td>${esc(row.bonusTier)}</td><td class="ace-report-num">${Number(row.bonusAmount||0).toLocaleString()} ฿</td><td class="ace-report-num">${Number(row.nextTierDiff||0).toLocaleString()} 💎</td></tr>`).join('');
+  const html = `<header class="ace-report-header"><div class="ace-report-brand"><div class="ace-report-logo">ACE</div><div><strong>ACE LIVE TRACKING</strong><span>Official MC Bonus Report</span></div></div><div class="ace-report-meta">วันที่รายงาน: ${esc(date)}<br>วันที่จัดทำ: ${esc(new Date().toLocaleDateString('th-TH'))}<br>ผู้จัดทำ: ACE Tracking</div></header><h1 class="ace-report-title">รายงานสรุป Bonus MC</h1><p class="ace-report-subtitle">ผลการคำนวณโบนัส MC ตามข้อมูลที่แสดงในระบบ</p><section class="ace-report-kpis"><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">วันที่รายงาน</span><strong class="ace-report-kpi-value">${esc(date)}</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">จำนวน MC</span><strong class="ace-report-kpi-value">${mcCount}</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">จำนวนรายการ</span><strong class="ace-report-kpi-value">${rows.length}</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">ชนิดข้อมูล</span><strong class="ace-report-kpi-value">Bonus MC</strong></div></section><section class="ace-report-section"><h2 class="ace-report-purple">รายละเอียดการคำนวณ Bonus MC</h2><table class="ace-report-table"><thead><tr><th>อันดับ</th><th>วันที่</th><th>ชื่อ MC</th><th>ทีม</th><th>สถานะ</th><th>ยอด Diamond ทีม</th><th>ขั้น Bonus</th><th>โบนัสจ่าย</th><th>ขาดอีก</th></tr></thead><tbody>${tableRows}</tbody></table></section><section class="ace-report-signatures"><div class="ace-report-signature"><strong>ผู้จัดทำ (Prepared By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้ตรวจสอบ (Verified By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้รับทราบ (Acknowledged By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้อนุมัติ (Approved By)</strong><span></span>วันที่ ____ / ____ / ____</div></section><footer class="ace-report-footer"><span>ACE LIVE Tracking System © Official MC Bonus Report</span><span>เอกสารสำหรับใช้ภายในองค์กร</span></footer>`;
+  window.openACEReportPreview_({title:'พรีวิวรายงาน Bonus MC',orientation:'landscape',html,onExport:(format,paper)=>{
+    if(format==='excel'){exportMCBonusExcel();return;}
+    const filename=`ACE_MC_Bonus_Report_${date.replace(/[^\w-]+/g,'_')}`;
+    window.exportACEReportDocument_({format, paper, filename, orientation:'landscape'});
+  }});
+}
+
 function exportMCBonusExcel() {
   if (!currentMCBonusData || !currentMCBonusData.dailyBreakdown) {
     alert('ไม่มีข้อมูลสำหรับ Export กรุณาทำการคำนวณโบนัสก่อน');
@@ -8002,25 +8053,14 @@ function exportMCBonusExcel() {
     'ขาดอีก (💎)': item.nextTierDiff
   }));
 
-  const worksheet = XLSX.utils.json_to_sheet(exportData);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'MC_Bonus_Report');
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['ACE LIVE TRACKING - MC BONUS REPORT'], ['Report date', currentMCBonusData.selectedDateStr || ''], ['MC records', exportData.length]]), 'Summary');
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(exportData), 'Detailed MC');
   XLSX.writeFile(workbook, `ACE_MC_Bonus_Report_${currentMCBonusData.selectedDateStr}.xlsx`);
 }
 
 function exportMCBonusPDF() {
-  const element = document.getElementById('table-mc-daily-bonus-report');
-  if (!element) return;
-
-  const opt = {
-    margin: 0.5,
-    filename: `ACE_MC_Bonus_Report_${currentMCBonusData?.selectedDateStr || 'Daily'}.pdf`,
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
-  };
-
-  html2pdf().set(opt).from(element).save();
+  openMCBonusReportPreview();
 }
 
 

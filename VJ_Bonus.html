@@ -67,6 +67,7 @@
             <button onclick="loadVJBonusData()" class="mt-4 sm:mt-0 bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow">
               <i class="fa-solid fa-rotate-right"></i> <span id="vj-refresh-label">รีเฟรช</span>
             </button>
+            <button type="button" onclick="openVJBonusReportPreview_()" class="mt-4 sm:mt-0 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-2 text-xs font-bold text-white shadow-lg">👁️ พรีวิวรายงาน</button>
             <select id="lang-select" onchange="switchVJBonusLanguage(this.value)" aria-label="Language" class="mt-4 sm:mt-0 bg-slate-700 border border-slate-600 rounded-lg px-2.5 py-2 text-xs text-white"><option value="th">🇹🇭 ไทย</option><option value="zh">🇨🇳 中文</option></select>
           </div>
 
@@ -219,6 +220,27 @@
       var globalMonthlyList = [];
       var globalVJBonusSummary = {};
       var currentVJBonusLanguage = 'th';
+
+      function openVJBonusReportPreview_() {
+        const month = document.getElementById('sheetSelect')?.value || 'VJ Bonus';
+        const day = document.getElementById('dateInput')?.value || '';
+        const period = [month, day].filter(Boolean).join(' · ');
+        const text = id => document.getElementById(id)?.textContent.trim() || '-';
+        window.openACEReportTablePreview_({
+          title: 'รายงานสรุปโบนัส VJ', previewTitle: 'พรีวิวรายงานโบนัส VJ',
+          reportType: 'Official VJ Bonus Report', period, filename: 'ACE_VJ_Bonus_' + [month, day].filter(Boolean).join('_'), orientation: 'landscape',
+          summaryCards: [
+            { label: 'Diamond รายวัน', value: text('statDailyDiamonds') },
+            { label: 'โบนัสรายวัน', value: text('statDailyBonus') },
+            { label: 'VJ ผ่านเกณฑ์', value: text('statQualifyingVJs') },
+            { label: 'โบนัสสะสมเดือนนี้', value: text('statMonthlyBonus') }
+          ],
+          sections: [
+            { title: 'ตารางคำนวณโบนัสรายวัน VJ', table: '#dailyBonusTbody' },
+            { title: 'สรุปโบนัสสะสมรายเดือน VJ', table: '#monthlyBonusTbody' }
+          ]
+        });
+      }
 
       function switchVJBonusLanguage(lang) {
         var isZh = lang === 'zh';

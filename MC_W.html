@@ -188,13 +188,8 @@
         </div>
 
         <div class="flex items-center space-x-2">
-          <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition flex items-center space-x-1.5 shadow-md">
-            <i class="fa-solid fa-file-excel"></i>
-            <span>Export Excel</span>
-          </button>
-          <button onclick="exportToPDF()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition flex items-center space-x-1.5 shadow-md">
-            <i class="fa-solid fa-file-pdf"></i>
-            <span>Export PDF</span>
+          <button onclick="openMCReportPreview()" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition flex items-center space-x-2 shadow-md">
+            <i class="fa-solid fa-eye"></i><span>พรีวิวและดาวน์โหลดรายงาน</span>
           </button>
         </div>
       </div>
@@ -727,21 +722,36 @@
     }
 
     function exportToExcel() {
-      const table = document.getElementById('pdf-export-content');
-      const wb = XLSX.utils.table_to_book(table, { sheet: "MC_Bonus_Report" });
-      XLSX.writeFile(wb, `MC_Bonus_Report_${new Date().toISOString().slice(0,10)}.xlsx`);
+      const table = document.querySelector('#pdf-export-content table');
+      if (!table) { alert('ยังไม่มีตารางรายงานให้ส่งออก'); return; }
+      const wb = XLSX.utils.book_new();
+      const period = document.getElementById('month-picker')?.value || new Date().toISOString().slice(0,7);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['ACE LIVE TRACKING - MC MANAGEMENT REPORT'], ['Period', period], ['Report date', new Date().toLocaleDateString('th-TH')], ['Rows', Math.max(0, table.rows.length - 1)]]), 'Summary');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.table_to_sheet(table), 'Detailed MC');
+      XLSX.writeFile(wb, `ACE_MC_Report_${String(period).replace(/[^\w-]+/g,'_')}.xlsx`);
     }
 
     function exportToPDF() {
-      const element = document.getElementById('pdf-export-content');
-      const opt = {
-        margin:       0.3,
-        filename:     `MC_Bonus_Report_${new Date().toISOString().slice(0,10)}.pdf`,
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2 },
-        jsPDF:        { unit: 'in', format: 'letter', orientation: 'landscape' }
-      };
-      html2pdf().set(opt).from(element).save();
+      openMCReportPreview();
+    }
+
+    function openMCReportPreview() {
+      const sourceTable = document.querySelector('#pdf-export-content table');
+      if (!sourceTable) { alert('ยังไม่มีตารางรายงานให้พรีวิว'); return; }
+      const esc = window.aceEscapeHtml_;
+      const tableHtml = Array.from(sourceTable.rows).map((row,rowIndex) => {
+        const tag = rowIndex === 0 ? 'th' : 'td';
+        const cells = Array.from(row.cells).map(cell => `<${tag}>${esc(cell.textContent.trim())}</${tag}>`).join('');
+        return `<tr>${cells}</tr>`;
+      }).join('');
+      const period = document.getElementById('month-picker')?.value || new Date().toISOString().slice(0,7);
+      const title = 'ACE MC Schedule & Bonus Report';
+      const html = `<header class="ace-report-header"><div class="ace-report-brand"><div class="ace-report-logo">ACE</div><div><strong>ACE LIVE TRACKING</strong><span>Official MC Management Report</span></div></div><div class="ace-report-meta">ช่วงรายงาน: ${esc(period)}<br>วันที่จัดทำ: ${esc(new Date().toLocaleDateString('th-TH'))}<br>ข้อมูลจากหน้า MC</div></header><h1 class="ace-report-title">รายงานตารางงานและ Bonus MC</h1><p class="ace-report-subtitle">ช่วงรายงาน ${esc(period)} · ตารางข้อมูลที่แสดงในหน้าระบบ</p><section class="ace-report-section"><h2 class="ace-report-purple">สรุปรายงาน MC (MC REPORT)</h2><table class="ace-report-table"><tbody>${tableHtml}</tbody></table></section><section class="ace-report-signatures"><div class="ace-report-signature"><strong>ผู้จัดทำ (Prepared By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้ตรวจสอบ (Verified By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้รับทราบ (Acknowledged By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้อนุมัติ (Approved By)</strong><span></span>วันที่ ____ / ____ / ____</div></section><footer class="ace-report-footer"><span>ACE LIVE Tracking System © Official MC Report</span><span>เอกสารสำหรับใช้ภายในองค์กร</span></footer>`;
+      window.openACEReportPreview_({title,orientation:'landscape',html,onExport:(format,paper)=>{
+        if(format==='excel') { exportToExcel(); return; }
+        const safePeriod = String(period).replace(/[^\w-]+/g,'_');
+        window.exportACEReportDocument_({format, paper, filename:`ACE_MC_Report_${safePeriod}`, orientation:'landscape'});
+      }});
     }
 
 

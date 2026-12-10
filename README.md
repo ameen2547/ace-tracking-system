@@ -149,3 +149,17 @@ See `ACE_SYSTEM_AUDIT.md` for the audit, issue evidence and handoff plan.
 - Live anonymous response samples (3 each): deployment page 1.278–1.860 s (median 1.791 s, 588,981 bytes); selected month CSV 0.856–1.035 s (median 0.922 s, 5,262 bytes). These measure HTTP response paths, not server execution time for each `google.script.run` endpoint. No “50%/100% faster” claim is supported.
 - `clasp deployments` could not read the project because the saved Google OAuth grant returned `invalid_grant` / `invalid_rapt`. No deployment version can be confirmed or updated until Google authorization is restored.
 - Business calculation formulas were not intentionally changed. Source duplicate declarations remain in the legacy backend; no duplicate formula implementation was merged without comparison against live workbook results.
+
+## รายงานและโปรไฟล์บนมือถือ (2026-11-25)
+
+- หน้ารายงานหลักมีตัวเลือกส่งออก Excel, PDF และ Word-compatible `.doc` โดยใช้ข้อมูล/ช่วงวันที่ที่เลือกในหน้ารายงาน
+- หน้า `?page=daily_summary` เป็นหน้าสรุปและจัดอันดับรายวันเดิมที่ต่อยอดเพิ่มการส่งออก Excel, PDF และ Word-compatible `.doc` พร้อมข้อมูลอันดับทีมและ VJ
+- แตะรูปหรือชื่อ TikTok ID ในหน้ารายวันเพื่อดูรายละเอียดโปรไฟล์ ยอด Diamond เป้าหมายรายวัน และ Achievement; แตะแผงบัญชีใน sidebar เพื่อดูชื่อผู้ใช้ Role และ TikTok ID ของผู้ที่ล็อกอิน
+- ปรับปุ่มเปิดเมนูและ drawer มือถือให้มีพื้นที่แตะใหญ่ขึ้น รองรับ safe area ของมือถือ และเพิ่มปุ่มกดโปรไฟล์ใน sidebar
+- Word export ใช้ไฟล์ HTML `.doc` ที่ Microsoft Word เปิดอ่านได้ ไม่ใช่ไฟล์ OOXML `.docx`; Excel ใช้ `.xlsx`
+- เพิ่มพรีวิวก่อนดาวน์โหลดในรายงานหลัก, รายงานรายวัน, KPI รายเดือน, ตาราง/โบนัส MC โดยใช้หัวรายงาน, ตาราง, ช่องลงนาม และ footer ชุดรูปแบบเดียวกัน; รายงานที่มี KPI ใช้กล่องสรุปและ Top 10 ด้วย
+- Excel exports ใช้ชื่อแผ่นงานร่วมกันตามข้อมูลที่มี: `Summary`, `Team Performance`, `Top 10 VJ`, `Detailed VJ` หรือ `Detailed MC`; KPI ยังคง `Daily Breakdown`
+- ตั้งการแบ่งหน้า PDF ให้คงหัวตารางและหลีกเลี่ยงการตัดแถว/การ์ดสำคัญกลางหน้า
+- PDF ส่วนกลางกำหนดขนาดกระดาษ A4 พร้อมระยะขอบคงที่ ปรับขนาด viewport ให้ตรงกับพื้นที่พิมพ์ และบังคับตาราง/ข้อความยาวให้ตัดบรรทัดภายในหน้ากระดาษ
+- PDF จากสรุปรายเดือน/รายสัปดาห์และตารางสรุปยอด ใช้ตัวส่งออก A4 ส่วนกลางด้วย เพื่อให้การตัดบรรทัดและระยะขอบสม่ำเสมอ
+- การเปลี่ยนแปลงนี้ยังไม่ได้ตรวจบนอุปกรณ์จริงหรือ deploy ไป Apps Script; แหล่งข้อมูล รูป TikTok และสิทธิ์ Sheet ยังคงตามระบบเดิม
