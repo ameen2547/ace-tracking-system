@@ -6,12 +6,9 @@
   <title>ACE Tracking - Daily Summary Dashboard</title>
   
   <!-- Tailwind CSS & FontAwesome & Chart.js -->
-  <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <style>
     body {
@@ -33,6 +30,7 @@
     }
   </style>
 <?!= include('auth_gate'); ?>
+<?!= include('ace_tailwind'); ?>
 </head>
 <body class="min-h-screen flex flex-col antialiased">
 
@@ -362,7 +360,7 @@
       const vjs = globalData.vjStatsList || [];
       const teams = globalData.teamStats || [];
       if (format === 'excel') {
-        if (!window.XLSX) { window.alert('โหลดเครื่องมือ Excel ไม่สำเร็จ กรุณาลองใหม่'); return; }
+        if (!window.XLSX) { window.aceWithLibs_('xlsx', () => downloadDailyReport(format, paper)); return; }
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
           ['ACE Tracking — Daily Summary'], ['แผ่นงาน', globalData.sheetName || ''], ['วันที่', dateLabel], ['ยอดรวม Diamond', Number(globalData.totalDailyDiamonds || 0)], ['จำนวน VJ', Number(globalData.vjCount || 0)]

@@ -7,17 +7,9 @@
   <title>ACE - LIVE Tracking, Leaderboard & System Logs</title>
 
   <!-- Tailwind CSS & Fonts & Icons -->
-  <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800;900&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-
-  <!-- html2canvas for Screenshot Download -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-
-  <!-- Export Engines (Excel & PDF) -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <!-- Chart.js CDN for Visual Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script>window.ACE_STATUS_ONLY_ = true; window.ACE_WEB_APP_URL = <?!= JSON.stringify(ScriptApp.getService().getUrl()) ?>;</script>
@@ -159,6 +151,7 @@
       }
     }
   </style>
+<?!= include('ace_tailwind'); ?>
 </head>
 
 <body class="text-slate-800 antialiased flex flex-col selection:bg-indigo-500 selection:text-white">
@@ -3718,6 +3711,7 @@ if (viewName === 'monthly-stats') {
     }
 
     function exportToExcelFile(dataRows, total, dateLabel) {
+  if (!window.XLSX) { const args_ = arguments; return window.aceWithLibs_('xlsx', () => exportToExcelFile.apply(this, args_)); }
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['ACE LIVE TRACKING - OFFICIAL MANAGEMENT REPORT'], ['Sheet', currentSheetName || ''], ['Period', dateLabel], ['Total Diamonds', total], ['VJ Count', dataRows.length]]), 'Summary');
       const teamMap = Object.create(null);
@@ -4305,6 +4299,7 @@ if (viewName === 'monthly-stats') {
 
 // 1. ฟังก์ชัน Screen Shot และดาวน์โหลดรูปภาพ
 function captureElementScreenshot(elementId, filename) {
+  if (!window.html2canvas) { const args_ = arguments; return window.aceWithLibs_('html2canvas', () => captureElementScreenshot.apply(this, args_)); }
   const el = document.getElementById(elementId);
   if (!el) return alert('ไม่พบส่วนที่ต้องการแคปรูปภาพ');
 
@@ -6518,6 +6513,7 @@ function exportMonthlyStatsPDF() {
 }
 
 function exportMonthlyStatsScreenshot() {
+  if (!window.html2canvas) { const args_ = arguments; return window.aceWithLibs_('html2canvas', () => exportMonthlyStatsScreenshot.apply(this, args_)); }
   const container = document.getElementById('view-monthly-stats');
   if (!container) return;
   html2canvas(container, { scale: 2, backgroundColor: '#0f172a', useCORS: true }).then(canvas => {
@@ -6842,6 +6838,7 @@ function renderWeeklyVjTable(vjStatsList) {
 //  Export: Screenshot (PNG)
 // ─────────────────────────────────────────────
 function exportWeeklyStatsScreenshot() {
+  if (!window.html2canvas) { const args_ = arguments; return window.aceWithLibs_('html2canvas', () => exportWeeklyStatsScreenshot.apply(this, args_)); }
   const container = document.getElementById('view-weekly-stats');
   if (!container) return;
   const selectedWeek  = document.getElementById('weekly-week-select')?.value || '1';
@@ -8037,6 +8034,7 @@ function openMCBonusReportPreview() {
 }
 
 function exportMCBonusExcel() {
+  if (!window.XLSX) { const args_ = arguments; return window.aceWithLibs_('xlsx', () => exportMCBonusExcel.apply(this, args_)); }
   if (!currentMCBonusData || !currentMCBonusData.dailyBreakdown) {
     alert('ไม่มีข้อมูลสำหรับ Export กรุณาทำการคำนวณโบนัสก่อน');
     return;

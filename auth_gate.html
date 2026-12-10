@@ -1,4 +1,36 @@
 <script>
+// Shared on-demand loader: heavy export libraries are fetched only when a user
+// actually exports, instead of on every page load.
+(function () {
+  const LIBS = {
+    xlsx: { test: () => window.XLSX, src: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js' },
+    html2pdf: { test: () => window.html2pdf, src: 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js' },
+    html2canvas: { test: () => window.html2canvas, src: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js' }
+  };
+  const pending = {};
+  window.aceLoadLib_ = function (name) {
+    const lib = LIBS[name];
+    if (!lib) return Promise.reject(new Error('Unknown library: ' + name));
+    if (lib.test()) return Promise.resolve(lib.test());
+    if (pending[name]) return pending[name];
+    pending[name] = new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = lib.src; el.async = true;
+      el.onload = () => lib.test() ? resolve(lib.test()) : reject(new Error('Library did not initialise: ' + name));
+      el.onerror = () => reject(new Error('Library failed to load: ' + name));
+      document.head.appendChild(el);
+    }).catch(error => { delete pending[name]; throw error; });
+    return pending[name];
+  };
+  // Run fn once the libraries are present; shows one message if loading fails.
+  window.aceWithLibs_ = function (names, fn) {
+    return Promise.all([].concat(names).map(window.aceLoadLib_)).then(fn, () => {
+      window.alert('โหลดเครื่องมือดาวน์โหลดไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+    });
+  };
+})();
+</script>
+<script>
 (function () {
   const SESSION_KEY = 'ACE_ADMIN_SESSION_TOKEN';
   // The tab keeps only the opaque token; the authoritative session and expiry
@@ -134,7 +166,7 @@
       window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       return;
     }
-    if (!window.html2pdf) { window.alert('ไม่สามารถเตรียมไฟล์ PDF ได้ กรุณาลองใหม่'); return; }
+    if (!window.html2pdf) { window.aceWithLibs_('html2pdf', () => window.exportACEReportDocument_(options)); return; }
     const landscape = config.orientation === 'landscape';
     paper.classList.add('ace-report-export');
     paper.classList.toggle('ace-report-landscape-export', landscape);
@@ -153,7 +185,8 @@
     });
   };
   window.exportACEElementPdf_ = function (element, filename, orientation) {
-    if (!element || !window.html2pdf) { window.alert('ไม่สามารถเตรียมไฟล์ PDF ได้ กรุณาลองใหม่'); return; }
+    if (!element) { window.alert('ไม่สามารถเตรียมไฟล์ PDF ได้ กรุณาลองใหม่'); return; }
+    if (!window.html2pdf) { window.aceWithLibs_('html2pdf', () => window.exportACEElementPdf_(element, filename, orientation)); return; }
     const landscape = orientation === 'landscape';
     const contentWidthMm = landscape ? 281 : 194;
     const exportClass = 'ace-pdf-a4-export';
@@ -254,14 +287,7 @@
           });
           window.XLSX.writeFile(workbook, filename + '.xlsx');
         };
-        if (window.XLSX) { writeWorkbook(); return; }
-        let loader = document.getElementById('ace-xlsx-export-loader');
-        if (loader && loader.dataset.loading === '1') { loader.addEventListener('load', writeWorkbook, { once:true }); return; }
-        if (loader) loader.remove();
-        loader = document.createElement('script'); loader.id='ace-xlsx-export-loader'; loader.dataset.loading='1'; loader.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
-        loader.onload = () => { loader.dataset.loading='0'; writeWorkbook(); };
-        loader.onerror = () => { loader.dataset.loading='0'; window.alert('โหลดเครื่องมือ Excel ไม่สำเร็จ กรุณาลองใหม่'); };
-        document.head.appendChild(loader);
+        window.aceWithLibs_('xlsx', writeWorkbook);
       }
     });
   };

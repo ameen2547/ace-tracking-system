@@ -6,13 +6,10 @@
   <title>ACE Tracking - MC Schedule & Bonus Calculator</title>
 
   <!-- Tailwind CSS & Fonts & Icons -->
-  <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
   <!-- Export Engines (Excel, PDF & Chart.js) -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <style>
@@ -60,6 +57,7 @@
     }
   </style>
 <?!= include('auth_gate'); ?>
+<?!= include('ace_tailwind'); ?>
 </head>
 
 <body class="antialiased flex flex-col selection:bg-indigo-500 selection:text-white custom-scrollbar">
@@ -722,6 +720,7 @@
     }
 
     function exportToExcel() {
+  if (!window.XLSX) { const args_ = arguments; return window.aceWithLibs_('xlsx', () => exportToExcel.apply(this, args_)); }
       const table = document.querySelector('#pdf-export-content table');
       if (!table) { alert('ยังไม่มีตารางรายงานให้ส่งออก'); return; }
       const wb = XLSX.utils.book_new();

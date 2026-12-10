@@ -7,6 +7,7 @@ This bundle maps the supplied source exports into Google Apps Script filenames a
 ## Files
 
 - `Code.gs` — backend, routing, Sheet access and server functions
+- `ace_tailwind.html` — CSS กลางที่คอมไพล์จาก Tailwind (สร้างด้วย `tools/tailwind/build.sh` ห้ามแก้มือ)
 - `auth_gate.html` — shared required login gate and sidebar navigation for standalone dashboard routes.
 - `KPI_Targets_import.tsv` — supplied September and October 2026 VJ diamond targets, arranged for the `KPI_Targets` sheet.
 - `moshi.html` — default main dashboard
@@ -180,3 +181,11 @@ See `ACE_SYSTEM_AUDIT.md` for the audit, issue evidence and handoff plan.
 - ข้อจำกัด: Apps Script ไม่เห็น IP ของผู้ใช้ จึงจำกัดได้เฉพาะรายชื่อผู้ใช้ ผู้ที่รู้ชื่อผู้ใช้สามารถทำให้บัญชีนั้นถูกพักชั่วคราวได้ ถ้าต้องปลดล็อกทันทีให้รอครบ 15 นาที (ค่าอยู่ในค่าคงที่ `ACE_LOGIN_*` ใน `Code.gs`)
 - endpoint ฝั่ง server ไม่ส่งข้อความ exception ภายใน (เช่น ชื่อชีต/ช่วงเซลล์/stack) กลับไปที่หน้าเว็บแล้ว ข้อความที่ตั้งใจให้ผู้ใช้เห็นยังแสดงเหมือนเดิม (`aceUserError_`) ส่วน error อื่นจะแสดงข้อความทั่วไปและบันทึกรายละเอียดไว้ใน Executions log ของ Apps Script (`console.error`)
 - ทดสอบด้วย mock runtime ใน Node แล้ว ยังไม่ได้ deploy หรือทดสอบกับ Apps Script จริง
+
+## ความเร็ว เฟส 1 (2026-12-10)
+
+- **CSS คอมไพล์ล่วงหน้า**: ทุกหน้าเลิกใช้ `cdn.tailwindcss.com` (ที่คอมไพล์ CSS ในเบราว์เซอร์ทุกครั้ง) แล้วใช้ `<?!= include('ace_tailwind'); ?>` แทน ไฟล์ `ace_tailwind.html` สร้างจาก `tools/tailwind/build.sh` (Tailwind 3.4) ถ้าแก้หรือเพิ่ม class ในหน้าใดต้องรันใหม่: `cd tools/tailwind && npm install && npm run build` แล้ววาง `ace_tailwind.html` ขึ้น Apps Script ด้วย
+- **ไลบรารี export โหลดเมื่อกด**: xlsx / html2pdf / html2canvas ไม่โหลดตอนเปิดหน้าแล้ว `auth_gate.html` มี `aceLoadLib_(name)` และ `aceWithLibs_(names, fn)` สำหรับโหลดตอนกดดาวน์โหลด
+- **Cache ฝั่งเซิร์ฟเวอร์**: `aceCachePut_/aceCacheGet_` บีบอัด gzip และแบ่งก้อน จึง cache ข้อมูลเดือนที่ใหญ่กว่า 100 KB ได้ (ก่อนหน้านี้ข้ามไป) และ `aceCachedResponse_` cache ผลของ endpoint อ่านข้อมูล (Daily, Weekly, MC Bonus, VJ Bonus, KPI VJ, Monthly, TV) 20–45 วินาที ทุกการบันทึกผ่านเว็บและทุกการแก้ไขใน Sheet (simple trigger `onEdit`) จะเปลี่ยน data version ทำให้ cache เก่าใช้ไม่ได้ทันที ฟังก์ชันเดิมย้ายไปอยู่ที่ `<ชื่อเดิม>__compute_`
+- ลบฟังก์ชันซ้ำ 20 ชุดใน `Code.gs` ที่ไม่เคยถูกเรียก (Apps Script ใช้ตัวที่ประกาศหลังสุดเสมอ จึงเก็บตัวหลังสุดไว้ พฤติกรรมไม่เปลี่ยน)
+- หน้า KPI ใช้ Vue แบบ production build
