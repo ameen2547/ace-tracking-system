@@ -35,9 +35,10 @@
     }
 
     .glass-card {
-      background: rgba(255, 255, 255, 0.95);
+      background: linear-gradient(160deg, rgba(20, 29, 53, .9), rgba(12, 18, 34, .92));
       backdrop-filter: blur(12px);
-      border: 1px solid rgba(226, 232, 240, 0.8);
+      border: 1px solid rgba(148, 163, 184, .14);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
     }
 
     .glass-dark {
@@ -51,22 +52,22 @@
 <?!= include('ace_theme'); ?>
 </head>
 
-<body class="text-slate-800 antialiased p-4 sm:p-6 lg:p-8 selection:bg-indigo-500 selection:text-white">
+<body class="text-slate-100 antialiased p-4 sm:p-6 lg:p-8 selection:bg-indigo-500 selection:text-white">
 
   <div class="max-w-7xl mx-auto space-y-6">
 
     <!-- 1. HEADER & CONTROLS SECTION -->
-    <div class="glass-card p-5 sm:p-6 rounded-3xl shadow-2xl border border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+    <div class="glass-card p-5 sm:p-6 rounded-3xl shadow-2xl border border-slate-700/60 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
       <div>
         <div class="flex items-center space-x-3">
           <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white text-lg shadow-lg shadow-indigo-500/30">
             <i class="fa-solid fa-calendar-week"></i>
           </div>
-          <h1 id="ui-weekly-title" class="text-xl sm:text-2xl font-black text-slate-900 tracking-wide">
+          <h1 id="ui-weekly-title" class="text-xl sm:text-2xl font-black text-white tracking-wide">
             ระบบสรุปข้อมูลรายสัปดาห์ (Weekly Summary Dashboard)
           </h1>
         </div>
-        <p id="ui-weekly-subtitle" class="text-xs sm:text-sm text-slate-500 font-medium mt-1 pl-13">
+        <p id="ui-weekly-subtitle" class="text-xs sm:text-sm text-slate-400 font-medium mt-1 pl-13">
           รายงานผลการดำเนินงาน ยอด Diamond และอันดับรายสัปดาห์ระบบ ACE Tracking
         </p>
       </div>
@@ -75,22 +76,22 @@
       <div class="flex flex-wrap items-center gap-3">
         <!-- Month Sheet Select -->
         <div class="flex flex-col">
-          <label id="ui-label-sheet" class="text-[11px] font-bold text-slate-600 mb-1">
-            <i class="fa-solid fa-file-excel text-emerald-600 mr-1"></i>เลือกชีตเดือน:
+          <label id="ui-label-sheet" class="text-[11px] font-bold text-slate-300 mb-1">
+            <i class="fa-solid fa-file-excel text-emerald-400 mr-1"></i>เลือกชีตเดือน:
           </label>
           <select id="weekly-sheet-select" onchange="fetchWeeklyDashboardData()"
-            class="bg-slate-100 border border-slate-300 font-bold text-xs px-3.5 py-2 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-sm min-w-[160px]">
+            class="bg-slate-800 border border-slate-600 font-bold text-xs px-3.5 py-2 rounded-xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-sm min-w-[160px]">
             <option value="">กำลังโหลดชีต...</option>
           </select>
         </div>
 
         <!-- Week Select -->
         <div class="flex flex-col">
-          <label id="ui-label-week" class="text-[11px] font-bold text-slate-600 mb-1">
-            <i class="fa-solid fa-clock text-indigo-600 mr-1"></i>เลือกสัปดาห์:
+          <label id="ui-label-week" class="text-[11px] font-bold text-slate-300 mb-1">
+            <i class="fa-solid fa-clock text-indigo-300 mr-1"></i>เลือกสัปดาห์:
           </label>
           <select id="weekly-week-select" onchange="fetchWeeklyDashboardData()"
-            class="bg-slate-100 border border-slate-300 font-bold text-xs px-3.5 py-2 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-sm">
+            class="bg-slate-800 border border-slate-600 font-bold text-xs px-3.5 py-2 rounded-xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-sm">
             <option value="1">สัปดาห์ที่ 1 (วันที่ 1 - 7)</option>
             <option value="2">สัปดาห์ที่ 2 (วันที่ 8 - 14)</option>
             <option value="3">สัปดาห์ที่ 3 (วันที่ 15 - 21)</option>
@@ -142,11 +143,11 @@
       <!-- 2. KPI EXECUTIVE SUMMARY CARDS (4 CARDS) -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Card 1: Total Diamonds -->
-        <div class="glass-card p-5 rounded-2xl shadow-xl border-l-4 border-l-rose-500 relative overflow-hidden group hover:border-rose-300 transition">
+        <div class="glass-card p-5 rounded-2xl shadow-xl border-l-4 border-l-rose-500 relative overflow-hidden group hover:border-rose-400/60 transition">
           <div class="flex items-center justify-between">
             <div>
-              <p id="ui-kpi-total-diamonds" class="text-[11px] font-bold text-rose-600 uppercase tracking-wider">ยอดรวม Diamond ประจำสัปดาห์</p>
-              <h3 id="kpi-total-diamonds-val" class="text-3xl font-black text-slate-900 mt-1">0</h3>
+              <p id="ui-kpi-total-diamonds" class="text-[11px] font-bold text-rose-400 uppercase tracking-wider">ยอดรวม Diamond ประจำสัปดาห์</p>
+              <h3 id="kpi-total-diamonds-val" class="text-3xl font-black text-white mt-1">0</h3>
             </div>
             <div class="w-12 h-12 bg-gradient-to-tr from-rose-600 to-pink-500 text-white rounded-2xl flex items-center justify-center text-xl shadow-lg shadow-rose-500/30 group-hover:scale-110 transition">
               <i class="fa-solid fa-gem"></i>
@@ -155,11 +156,11 @@
         </div>
 
         <!-- Card 2: Daily Average -->
-        <div class="glass-card p-5 rounded-2xl shadow-xl border-l-4 border-l-indigo-500 relative overflow-hidden group hover:border-indigo-300 transition">
+        <div class="glass-card p-5 rounded-2xl shadow-xl border-l-4 border-l-indigo-500 relative overflow-hidden group hover:border-indigo-400/60 transition">
           <div class="flex items-center justify-between">
             <div>
-              <p id="ui-kpi-daily-avg" class="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">ค่าเฉลี่ย Diamond ต่อวัน</p>
-              <h3 id="kpi-daily-avg-val" class="text-3xl font-black text-slate-900 mt-1">0</h3>
+              <p id="ui-kpi-daily-avg" class="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">ค่าเฉลี่ย Diamond ต่อวัน</p>
+              <h3 id="kpi-daily-avg-val" class="text-3xl font-black text-white mt-1">0</h3>
             </div>
             <div class="w-12 h-12 bg-gradient-to-tr from-indigo-600 to-blue-500 text-white rounded-2xl flex items-center justify-center text-xl shadow-lg shadow-indigo-500/30 group-hover:scale-110 transition">
               <i class="fa-solid fa-chart-line"></i>
@@ -168,26 +169,26 @@
         </div>
 
         <!-- Card 3: Top Team -->
-        <div class="glass-card p-5 rounded-2xl shadow-xl border-l-4 border-l-amber-500 relative overflow-hidden group hover:border-amber-300 transition">
+        <div class="glass-card p-5 rounded-2xl shadow-xl border-l-4 border-l-amber-500 relative overflow-hidden group hover:border-amber-400/60 transition">
           <div class="flex items-center justify-between">
             <div>
-              <p id="ui-kpi-top-team" class="text-[11px] font-bold text-amber-600 uppercase tracking-wider">ทีมอันดับ 1 ประจำสัปดาห์</p>
-              <h3 id="kpi-top-team-val" class="text-xl font-black text-amber-600 mt-1 truncate max-w-[150px]">-</h3>
-              <p id="kpi-top-team-sub" class="text-[10px] text-slate-500 font-semibold mt-0.5">0 Diamond</p>
+              <p id="ui-kpi-top-team" class="text-[11px] font-bold text-amber-400 uppercase tracking-wider">ทีมอันดับ 1 ประจำสัปดาห์</p>
+              <h3 id="kpi-top-team-val" class="text-xl font-black text-amber-400 mt-1 truncate max-w-[150px]">-</h3>
+              <p id="kpi-top-team-sub" class="text-[10px] text-slate-400 font-semibold mt-0.5">0 Diamond</p>
             </div>
-            <div class="w-12 h-12 bg-gradient-to-tr from-amber-500 to-orange-400 text-slate-950 rounded-2xl flex items-center justify-center text-xl shadow-lg shadow-amber-500/30 group-hover:scale-110 transition">
+            <div class="w-12 h-12 bg-gradient-to-tr from-amber-500 to-orange-400 text-white rounded-2xl flex items-center justify-center text-xl shadow-lg shadow-amber-500/30 group-hover:scale-110 transition">
               <i class="fa-solid fa-trophy"></i>
             </div>
           </div>
         </div>
 
         <!-- Card 4: Top Individual VJ -->
-        <div class="glass-card p-5 rounded-2xl shadow-xl border-l-4 border-l-emerald-500 relative overflow-hidden group hover:border-emerald-300 transition">
+        <div class="glass-card p-5 rounded-2xl shadow-xl border-l-4 border-l-emerald-500 relative overflow-hidden group hover:border-emerald-400/60 transition">
           <div class="flex items-center justify-between">
             <div>
-              <p id="ui-kpi-top-vj" class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">VJ อันดับ 1 ประจำสัปดาห์</p>
-              <h3 id="kpi-top-vj-val" class="text-xl font-black text-emerald-600 mt-1 truncate max-w-[150px]">-</h3>
-              <p id="kpi-top-vj-sub" class="text-[10px] text-slate-500 font-semibold mt-0.5">0 Diamond</p>
+              <p id="ui-kpi-top-vj" class="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">VJ อันดับ 1 ประจำสัปดาห์</p>
+              <h3 id="kpi-top-vj-val" class="text-xl font-black text-emerald-400 mt-1 truncate max-w-[150px]">-</h3>
+              <p id="kpi-top-vj-sub" class="text-[10px] text-slate-400 font-semibold mt-0.5">0 Diamond</p>
             </div>
             <div class="w-12 h-12 bg-gradient-to-tr from-emerald-500 to-teal-400 text-white rounded-2xl flex items-center justify-center text-xl shadow-lg shadow-emerald-500/30 group-hover:scale-110 transition">
               <i class="fa-solid fa-crown"></i>
@@ -228,16 +229,16 @@
       <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
 
         <!-- Team Rankings Table (2 Cols) -->
-        <div class="lg:col-span-2 glass-card rounded-2xl shadow-xl overflow-hidden border border-slate-200/80 flex flex-col">
-          <div class="p-4 border-b border-slate-200/80 bg-slate-50/80 flex justify-between items-center">
-            <h3 id="ui-title-team-rank" class="font-black text-slate-800 text-sm flex items-center">
+        <div class="lg:col-span-2 glass-card rounded-2xl shadow-xl overflow-hidden border border-slate-700/60 flex flex-col">
+          <div class="p-4 border-b border-slate-700/60 bg-slate-800/50 flex justify-between items-center">
+            <h3 id="ui-title-team-rank" class="font-black text-slate-100 text-sm flex items-center">
               <i class="fa-solid fa-trophy text-amber-500 mr-2"></i> ตารางจัดอันดับทีม (Team Rankings)
             </h3>
-            <span id="team-count-badge" class="text-xs bg-amber-100 text-amber-800 font-extrabold px-2.5 py-0.5 rounded-full">0 ทีม</span>
+            <span id="team-count-badge" class="text-xs bg-amber-500/15 text-amber-200 font-extrabold px-2.5 py-0.5 rounded-full">0 ทีม</span>
           </div>
           <div class="overflow-x-auto custom-scrollbar flex-grow max-h-[500px]">
             <table class="w-full text-xs text-left border-collapse">
-              <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+              <thead class="bg-slate-800 text-slate-200 font-bold border-b border-slate-700/60 sticky top-0 z-10 shadow-sm">
                 <tr>
                   <th id="th-team-rank" class="p-3 text-center w-14">อันดับ</th>
                   <th id="th-team-name" class="p-3">ชื่อทีม</th>
@@ -245,7 +246,7 @@
                   <th id="th-team-total" class="p-3 text-right">ยอด Diamond รวม</th>
                 </tr>
               </thead>
-              <tbody id="weekly-team-tbody" class="divide-y divide-slate-100 font-medium text-slate-700">
+              <tbody id="weekly-team-tbody" class="divide-y divide-slate-800 font-medium text-slate-200">
                 <!-- JS Inject -->
               </tbody>
             </table>
@@ -253,31 +254,31 @@
         </div>
 
         <!-- VJ Leaderboard Table with Live Search Filter (3 Cols) -->
-        <div class="lg:col-span-3 glass-card rounded-2xl shadow-xl overflow-hidden border border-slate-200/80 flex flex-col">
-          <div class="p-4 border-b border-slate-200/80 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h3 id="ui-title-vj-rank" class="font-black text-slate-800 text-sm flex items-center">
-              <i class="fa-solid fa-ranking-star text-indigo-600 mr-2"></i> ตารางจัดอันดับ VJ รายบุคคล (VJ Leaderboard)
+        <div class="lg:col-span-3 glass-card rounded-2xl shadow-xl overflow-hidden border border-slate-700/60 flex flex-col">
+          <div class="p-4 border-b border-slate-700/60 bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 id="ui-title-vj-rank" class="font-black text-slate-100 text-sm flex items-center">
+              <i class="fa-solid fa-ranking-star text-indigo-300 mr-2"></i> ตารางจัดอันดับ VJ รายบุคคล (VJ Leaderboard)
             </h3>
             
             <!-- Live Search Filter -->
             <div class="relative w-full sm:w-56">
               <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
               <input type="text" id="vj-search-input" onkeyup="filterVJTable()" placeholder="🔍 ค้นหาชื่อ VJ..."
-                class="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-inner text-slate-800">
+                class="w-full pl-8 pr-3 py-1.5 bg-slate-900/70 border border-slate-700/60 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-inner text-slate-100">
             </div>
           </div>
 
           <div class="overflow-x-auto custom-scrollbar flex-grow max-h-[500px]">
             <table class="w-full text-xs text-left border-collapse" id="weekly-vj-table">
-              <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+              <thead class="bg-slate-800 text-slate-200 font-bold border-b border-slate-700/60 sticky top-0 z-10 shadow-sm">
                 <tr>
                   <th id="th-vj-rank" class="p-3 text-center w-14">อันดับ</th>
                   <th id="th-vj-name" class="p-3">ชื่อ VJ</th>
                   <th id="th-vj-team" class="p-3">สังกัดทีม</th>
-                  <th id="th-vj-diamond" class="p-3 text-right text-rose-600 font-black">ยอด Diamond สัปดาห์นี้</th>
+                  <th id="th-vj-diamond" class="p-3 text-right text-rose-400 font-black">ยอด Diamond สัปดาห์นี้</th>
                 </tr>
               </thead>
-              <tbody id="weekly-vj-tbody" class="divide-y divide-slate-100 font-medium text-slate-700">
+              <tbody id="weekly-vj-tbody" class="divide-y divide-slate-800 font-medium text-slate-200">
                 <!-- JS Inject -->
               </tbody>
             </table>
@@ -657,7 +658,7 @@
 
       teamStats.forEach((team, index) => {
         const rank = index + 1;
-        let rankBadge = `<span class="font-bold text-slate-600">${rank}</span>`;
+        let rankBadge = `<span class="font-bold text-slate-300">${rank}</span>`;
 
         // Medals for top 3
         if (rank === 1) rankBadge = `<span class="text-base" title="Gold Medal">🥇</span>`;
@@ -665,13 +666,13 @@
         else if (rank === 3) rankBadge = `<span class="text-base" title="Bronze Medal">🥉</span>`;
 
         const tr = document.createElement("tr");
-        tr.className = index % 2 === 0 ? "bg-white hover:bg-slate-50 transition" : "bg-slate-50/50 hover:bg-slate-100 transition";
+        tr.className = index % 2 === 0 ? "bg-slate-900/70 hover:bg-slate-800/60 transition" : "bg-slate-800/30 hover:bg-slate-800 transition";
 
         tr.innerHTML = `
           <td class="p-3 text-center">${rankBadge}</td>
-          <td class="p-3 font-bold text-slate-900">${escapeHtml(team.team || '-')}</td>
-          <td class="p-3 text-center font-semibold text-slate-600">${team.vjCount || 0}</td>
-          <td class="p-3 text-right font-black text-indigo-600">${(team.totalDiamond || 0).toLocaleString()}</td>
+          <td class="p-3 font-bold text-white">${escapeHtml(team.team || '-')}</td>
+          <td class="p-3 text-center font-semibold text-slate-300">${team.vjCount || 0}</td>
+          <td class="p-3 text-right font-black text-indigo-300">${(team.totalDiamond || 0).toLocaleString()}</td>
         `;
         tbody.appendChild(tr);
       });
@@ -694,20 +695,20 @@
 
       vjStatsList.forEach((vj, index) => {
         const rank = index + 1;
-        let rankBadge = `<span class="font-extrabold text-slate-500">${rank}</span>`;
+        let rankBadge = `<span class="font-extrabold text-slate-400">${rank}</span>`;
 
         if (rank === 1) rankBadge = `<span class="text-base">🥇</span>`;
         else if (rank === 2) rankBadge = `<span class="text-base">🥈</span>`;
         else if (rank === 3) rankBadge = `<span class="text-base">🥉</span>`;
 
         const tr = document.createElement("tr");
-        tr.className = "vj-row bg-white hover:bg-indigo-50/40 transition border-b border-slate-100";
+        tr.className = "vj-row bg-slate-900/70 hover:bg-indigo-500/10 transition border-b border-slate-800";
 
         tr.innerHTML = `
           <td class="p-3 text-center">${rankBadge}</td>
-          <td class="p-3 font-bold text-slate-900 vj-name"><img src="${escapeHtml(vj.avatarUrl || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(vj.vjName || 'VJ') + '&background=4f46e5&color=fff'))}" data-vj-name="${escapeHtml(vj.vjName || '')}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name='+encodeURIComponent(this.dataset.vjName||'VJ')+'&background=4f46e5&color=fff'" class="inline-block w-8 h-8 rounded-full object-cover mr-2 align-middle">${escapeHtml(vj.vjName || '-')} ${vj.tiktokId ? '<small>@'+escapeHtml(vj.tiktokId)+'</small>' : ''}</td>
-          <td class="p-3 font-semibold text-slate-600">${escapeHtml(vj.team || '-')}</td>
-          <td class="p-3 text-right font-black text-rose-600">${(vj.diamond || 0).toLocaleString()}</td>
+          <td class="p-3 font-bold text-white vj-name"><img src="${escapeHtml(vj.avatarUrl || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(vj.vjName || 'VJ') + '&background=4f46e5&color=fff'))}" data-vj-name="${escapeHtml(vj.vjName || '')}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name='+encodeURIComponent(this.dataset.vjName||'VJ')+'&background=4f46e5&color=fff'" class="inline-block w-8 h-8 rounded-full object-cover mr-2 align-middle">${escapeHtml(vj.vjName || '-')} ${vj.tiktokId ? '<small>@'+escapeHtml(vj.tiktokId)+'</small>' : ''}</td>
+          <td class="p-3 font-semibold text-slate-300">${escapeHtml(vj.team || '-')}</td>
+          <td class="p-3 text-right font-black text-rose-400">${(vj.diamond || 0).toLocaleString()}</td>
         `;
         tbody.appendChild(tr);
       });
@@ -750,8 +751,8 @@
 
       document.getElementById("ui-weekly-title").textContent = t.weeklyTitle;
       document.getElementById("ui-weekly-subtitle").textContent = t.weeklySubtitle;
-      document.getElementById("ui-label-sheet").innerHTML = `<i class="fa-solid fa-file-excel text-emerald-600 mr-1"></i>${t.labelSheet}`;
-      document.getElementById("ui-label-week").innerHTML = `<i class="fa-solid fa-clock text-indigo-600 mr-1"></i>${t.labelWeek}`;
+      document.getElementById("ui-label-sheet").innerHTML = `<i class="fa-solid fa-file-excel text-emerald-400 mr-1"></i>${t.labelSheet}`;
+      document.getElementById("ui-label-week").innerHTML = `<i class="fa-solid fa-clock text-indigo-300 mr-1"></i>${t.labelWeek}`;
       document.getElementById("ui-btn-refresh").textContent = t.btnRefresh;
       document.getElementById("ui-lang-text").textContent = t.langText;
       document.getElementById("ui-loading-text").textContent = t.loadingText;
@@ -780,7 +781,7 @@
       document.getElementById("th-team-vjcount").textContent = t.thTeamVJCount;
       document.getElementById("th-team-total").textContent = t.thTeamTotal;
 
-      document.getElementById("ui-title-vj-rank").innerHTML = `<i class="fa-solid fa-ranking-star text-indigo-600 mr-2"></i> ${t.titleVJRank}`;
+      document.getElementById("ui-title-vj-rank").innerHTML = `<i class="fa-solid fa-ranking-star text-indigo-300 mr-2"></i> ${t.titleVJRank}`;
       document.getElementById("vj-search-input").placeholder = t.searchPlaceholder;
       document.getElementById("th-vj-rank").textContent = t.thVJRank;
       document.getElementById("th-vj-name").textContent = t.thVJName;
@@ -1143,7 +1144,7 @@ function renderTeamRankings() {
 
   teamStats.forEach((team, index) => {
     const rank = index + 1;
-    let rankBadge = `<span class="font-bold text-slate-600">${rank}</span>`;
+    let rankBadge = `<span class="font-bold text-slate-300">${rank}</span>`;
     if (rank === 1) rankBadge = `🥇`;
     else if (rank === 2) rankBadge = `🥈`;
     else if (rank === 3) rankBadge = `🥉`;
@@ -1153,12 +1154,12 @@ function renderTeamRankings() {
     const totalDiamond = getVal(team, diamondKeys);
 
     const tr = document.createElement("tr");
-    tr.className = index % 2 === 0 ? "bg-white hover:bg-slate-50 transition" : "bg-slate-50/50 hover:bg-slate-100 transition";
+    tr.className = index % 2 === 0 ? "bg-slate-900/70 hover:bg-slate-800/60 transition" : "bg-slate-800/30 hover:bg-slate-800 transition";
     tr.innerHTML = `
       <td class="p-3 text-center">${rankBadge}</td>
-      <td class="p-3 font-bold text-slate-900">${escapeHtml(teamName)}</td>
-      <td class="p-3 text-center font-semibold text-slate-600">${vjCount}</td>
-      <td class="p-3 text-right font-black text-indigo-600">${totalDiamond.toLocaleString()}</td>
+      <td class="p-3 font-bold text-white">${escapeHtml(teamName)}</td>
+      <td class="p-3 text-center font-semibold text-slate-300">${vjCount}</td>
+      <td class="p-3 text-right font-black text-indigo-300">${totalDiamond.toLocaleString()}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -1180,7 +1181,7 @@ function renderVJLeaderboard() {
 
   vjStatsList.forEach((vj, index) => {
     const rank = index + 1;
-    let rankBadge = `<span class="font-extrabold text-slate-500">${rank}</span>`;
+    let rankBadge = `<span class="font-extrabold text-slate-400">${rank}</span>`;
     if (rank === 1) rankBadge = `🥇`;
     else if (rank === 2) rankBadge = `🥈`;
     else if (rank === 3) rankBadge = `🥉`;
@@ -1190,12 +1191,12 @@ function renderVJLeaderboard() {
     const diamond = getVal(vj, diamondKeys);
 
     const tr = document.createElement("tr");
-    tr.className = "vj-row bg-white hover:bg-indigo-50/40 transition border-b border-slate-100";
+    tr.className = "vj-row bg-slate-900/70 hover:bg-indigo-500/10 transition border-b border-slate-800";
     tr.innerHTML = `
       <td class="p-3 text-center">${rankBadge}</td>
-      <td class="p-3 font-bold text-slate-900 vj-name"><img src="${escapeHtml(vj.avatarUrl || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(vjName || 'VJ') + '&background=4f46e5&color=fff'))}" data-vj-name="${escapeHtml(vjName)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name='+encodeURIComponent(this.dataset.vjName||'VJ')+'&background=4f46e5&color=fff'" class="inline-block w-8 h-8 rounded-full object-cover mr-2 align-middle">${escapeHtml(vjName)} ${vj.tiktokId ? '<small>@'+escapeHtml(vj.tiktokId)+'</small>' : ''}</td>
-      <td class="p-3 font-semibold text-slate-600">${escapeHtml(teamName)}</td>
-      <td class="p-3 text-right font-black text-rose-600">${diamond.toLocaleString()}</td>
+      <td class="p-3 font-bold text-white vj-name"><img src="${escapeHtml(vj.avatarUrl || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(vjName || 'VJ') + '&background=4f46e5&color=fff'))}" data-vj-name="${escapeHtml(vjName)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name='+encodeURIComponent(this.dataset.vjName||'VJ')+'&background=4f46e5&color=fff'" class="inline-block w-8 h-8 rounded-full object-cover mr-2 align-middle">${escapeHtml(vjName)} ${vj.tiktokId ? '<small>@'+escapeHtml(vj.tiktokId)+'</small>' : ''}</td>
+      <td class="p-3 font-semibold text-slate-300">${escapeHtml(teamName)}</td>
+      <td class="p-3 text-right font-black text-rose-400">${diamond.toLocaleString()}</td>
     `;
     tbody.appendChild(tr);
   });

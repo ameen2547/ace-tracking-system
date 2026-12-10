@@ -655,7 +655,7 @@
         const rate = t.totalTarget > 0 ? Math.round((t.totalDiamonds / t.totalTarget) * 100) : 0;
         return `
           <tr>
-            <td style="padding: 6px;">${t.team}</td>
+            <td style="padding: 6px;">${aceEsc_(t.team)}</td>
             <td style="text-align: center;">${t.vjCount}</td>
             <td style="text-align: right;">${t.totalDiamonds.toLocaleString()}</td>
             <td style="text-align: right;">${t.totalTarget.toLocaleString()}</td>
@@ -667,8 +667,8 @@
       let vjRows = globalData.vjList.map((v, i) => `
         <tr>
           <td style="text-align: center;">${i + 1}</td>
-          <td><b>${v.name}</b> ${v.tiktokId ? `<small style="color:#64748b;">(@${v.tiktokId.replace(/^@/,'')})</small>` : ''}</td>
-          <td style="text-align: center;">${v.team}</td>
+          <td><b>${aceEsc_(v.name)}</b> ${v.tiktokId ? `<small style="color:#64748b;">(@${v.tiktokId.replace(/^@/,'')})</small>` : ''}</td>
+          <td style="text-align: center;">${aceEsc_(v.team)}</td>
           <td style="text-align: right;">${v.target.toLocaleString()}</td>
           <td style="text-align: right; font-weight: bold; color: #059669;">${v.actual.toLocaleString()}</td>
           <td style="text-align: right;">${v.dailyAvg.toLocaleString()}</td>
@@ -682,7 +682,7 @@
         <!DOCTYPE html>
         <html>
         <head>
-          <title>ACE KPI Report - ${monthName}</title>
+          <title>ACE KPI Report - ${aceEsc_(monthName)}</title>
           <style>
             body { font-family: 'Sarabun', sans-serif; padding: 20px; color: #1e293b; }
             h1 { text-align: center; margin-bottom: 4px; font-size: 20px; }
@@ -699,7 +699,7 @@
         </head>
         <body>
           <h1>ACE KPI TRACKING REPORT</h1>
-          <div class="subtitle">รายงานสรุปผลงานประจำเดือน: ${monthName}</div>
+          <div class="subtitle">รายงานสรุปผลงานประจำเดือน: ${aceEsc_(monthName)}</div>
 
           <div class="grid">
             <div class="card"><div class="card-lbl">ยอด Diamond รวม</div><div class="card-val" style="color:#059669;">${summary.totalDiamonds.toLocaleString()} 💎</div></div>

@@ -296,7 +296,8 @@
     if (window.ACE_STATUS_ONLY_) return;
     if (!document.body || sharedSidebar) return;
     document.body.classList.add('ace-sidebar-active');
-    try { if (localStorage.getItem('ACE_SIDEBAR_COLLAPSED') === '1' && window.matchMedia('(min-width: 1024px)').matches) document.body.classList.add('ace-sidebar-collapsed'); } catch (error) {}
+    // TV screens start with the icon-only menu so the leaderboard gets the full width.
+    try { if ((window.ACE_SIDEBAR_DEFAULT_COLLAPSED_ || localStorage.getItem('ACE_SIDEBAR_COLLAPSED') === '1') && window.matchMedia('(min-width: 1024px)').matches) document.body.classList.add('ace-sidebar-collapsed'); } catch (error) {}
     const backdrop = document.createElement('div');
     backdrop.id = 'ace-sidebar-backdrop';
     backdrop.addEventListener('click', () => toggleSidebar_(false));
@@ -625,6 +626,9 @@
       if (!parent || !textNode.nodeValue.trim() || parent.closest('a,button,select,option,input,textarea,script,style,[contenteditable="true"],[data-ace-vj-identity]')) return;
       const profile = vjIdentityMap_[normalizeVJIdentityName_(textNode.nodeValue)];
       if (!profile || !profile.tiktokId) return;
+      // Page already shows this @id next to the name: don't add a second one.
+      const scope = parent.parentElement || parent;
+      if (String(scope.textContent || '').toLowerCase().indexOf('@' + String(profile.tiktokId).toLowerCase()) !== -1) { parent.setAttribute('data-ace-vj-identity', 'true'); return; }
       parent.setAttribute('data-ace-vj-identity', 'true');
       const link = ownerDocument.createElement('button');
       link.type = 'button';

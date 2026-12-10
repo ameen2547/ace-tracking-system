@@ -72,6 +72,8 @@
   *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .28); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
   *::-webkit-scrollbar-thumb:hover { background-color: rgba(148, 163, 184, .45); }
   *::-webkit-scrollbar-track { background: transparent; }
+  /* Grid/flex children may shrink, so wide tables scroll inside their card instead of overflowing the page. */
+  .grid > * { min-width: 0; }
   img { text-indent: -9999px; } /* hide broken-image alt text spilling out of avatars */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
@@ -111,6 +113,12 @@
   @media (max-width: 640px) { #ace-toast-stack { left: 16px; right: 16px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom)); } }
 </style>
 <script>
+  // HTML-escape helper for values put into innerHTML templates.
+  window.aceEsc_ = function (value) {
+    return String(value === undefined || value === null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  };
   (function () {
     function stack_() {
       var el = document.getElementById('ace-toast-stack');
