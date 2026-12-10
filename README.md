@@ -189,3 +189,11 @@ See `ACE_SYSTEM_AUDIT.md` for the audit, issue evidence and handoff plan.
 - **Cache ฝั่งเซิร์ฟเวอร์**: `aceCachePut_/aceCacheGet_` บีบอัด gzip และแบ่งก้อน จึง cache ข้อมูลเดือนที่ใหญ่กว่า 100 KB ได้ (ก่อนหน้านี้ข้ามไป) และ `aceCachedResponse_` cache ผลของ endpoint อ่านข้อมูล (Daily, Weekly, MC Bonus, VJ Bonus, KPI VJ, Monthly, TV) 20–45 วินาที ทุกการบันทึกผ่านเว็บและทุกการแก้ไขใน Sheet (simple trigger `onEdit`) จะเปลี่ยน data version ทำให้ cache เก่าใช้ไม่ได้ทันที ฟังก์ชันเดิมย้ายไปอยู่ที่ `<ชื่อเดิม>__compute_`
 - ลบฟังก์ชันซ้ำ 20 ชุดใน `Code.gs` ที่ไม่เคยถูกเรียก (Apps Script ใช้ตัวที่ประกาศหลังสุดเสมอ จึงเก็บตัวหลังสุดไว้ พฤติกรรมไม่เปลี่ยน)
 - หน้า KPI ใช้ Vue แบบ production build
+
+## ดีไซน์ใหม่ เฟส 2–3 (2026-12-10)
+
+- **ธีมโทนมืดชุดเดียวทั้งระบบ**: `ace_theme.html` (include ต่อจาก `ace_tailwind` ทุกหน้า) เก็บสี ฟอนต์ ระยะโค้ง เป็นตัวแปร CSS (`--ace-*`) แก้ที่เดียวเปลี่ยนทั้งระบบ ฟอนต์ Prompt และ Font Awesome โหลดที่นี่ที่เดียว
+- `aceToast_(ข้อความ, 'success'|'error'|'warning'|'info')` แจ้งเตือนมุมจอ และ `alert()` ทุกที่กลายเป็น toast อัตโนมัติ (ไม่ค้างหน้า)
+- `aceEsc_(value)` ใช้ escape ข้อมูลจากชีตก่อนใส่ใน innerHTML (ใส่ให้แล้วราว 60 จุดใน moshi, MC_W, kpi_vj_data)
+- เมนูข้างใหม่ (auth_gate): โลโก้, ไอคอน, จัดกลุ่ม, ไฮไลต์หน้าปัจจุบัน, จำสถานะย่อ/ขยาย, หน้า TV เริ่มแบบย่อ
+- หน้าหลักและหน้า Weekly เปลี่ยนจากการ์ดสีขาวเป็นโทนมืด, หน้าล็อกอินและ Tier badge ของ VJ Bonus เป็นโทนมืด
