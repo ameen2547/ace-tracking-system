@@ -18,6 +18,7 @@ This bundle maps the supplied source exports into Google Apps Script filenames a
 - `kpi_vj_data.html` — VJ/team KPI (`?page=kpi_vj` or `M`)
 - `KPI_data.html` — KPI target dashboard (`?page=kpi_data` or `kpi`)
 - `HOW_TO_INSTALL_MOBILE.md` — วิธีเพิ่มทางลัด ACE Tracking ลงหน้าจอ Android/iPhone
+- `APPS_SCRIPT_SETUP.md` — วิธีเชื่อม repo กับ Apps Script และส่งโค้ดขึ้นด้วย GitHub Actions + clasp
 
 ## KPI target data source
 
