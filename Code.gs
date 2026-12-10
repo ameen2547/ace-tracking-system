@@ -415,6 +415,7 @@ function saveTeamDailyScores(targetSheetName, dateDay, selectedTeam, scoreList, 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = targetSheetName ? ss.getSheetByName(targetSheetName) : ss.getSheets()[0];
     if (!sheet) return { success: false, error: 'ไม่พบแผ่นงานที่ต้องการบันทึก' };
+    assertACEMonthUnlocked_(sheet.getName());
 
     const data = sheet.getDataRange().getValues();
     const targetColIndex = 6 + parseInt(dateDay, 10);
@@ -780,6 +781,7 @@ function addNewMemberToSheet__write_(targetSheetName, teamName, shiftName, vjNam
     const sheet = targetSheetName ? ss.getSheetByName(targetSheetName) : ss.getSheets()[0];
 
     if (!sheet) return { success: false, error: 'ไม่พบแผ่นงานที่ระบุ' };
+    assertACEMonthUnlocked_(sheet.getName());
     if (!vjName || !vjName.trim()) return { success: false, error: 'กรุณากรอกชื่อ VJ' };
 
     const lastRow = sheet.getLastRow() + 1;
@@ -1664,6 +1666,7 @@ function saveMCScheduleData(payload, sessionToken) {
     const sheetName = payload.sheetName || '';
     const sheet = sheetName ? ss.getSheetByName(sheetName) : ss.getSheets()[0];
     if (!sheet) return { success: false, error: 'ไม่พบแผ่นงานที่เลือก' };
+    assertACEMonthUnlocked_(sheet.getName());
 
     // แปลงวันที่ (เช่น 2026-08-18 -> ดึงวันที่ 18)
     const dateParts = payload.dateStr.split('-');
@@ -2237,6 +2240,7 @@ function saveMCSchedule__write_(payload, adminUser, sessionToken) {
     const sheetName = payload.sheetName || '';
     const sheet = sheetName ? ss.getSheetByName(sheetName) : ss.getSheets()[0];
     if (!sheet) return { success: false, error: 'ไม่พบแผ่นงานที่เลือก' };
+    assertACEMonthUnlocked_(sheet.getName());
 
     const dateParts = payload.dateStr.split('-');
     const dayNum = parseInt(dateParts[2], 10);
@@ -2661,6 +2665,7 @@ function getVJAndTeamKPIData__compute_(sheetName) {
 function saveKPITarget(sheetName, vjName, targetValue, adminName, sessionToken) {
   try {
     const session = requireAdminSession_(sessionToken);
+    assertACEMonthUnlocked_(sheetName);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let monthSheet = ss.getSheetByName(sheetName);
     
@@ -5119,6 +5124,7 @@ function aceCachedResponse_(name, keyArgs, compute, ttlSeconds) {
 // Simple trigger: a manual edit in the spreadsheet refreshes dashboards at once
 // instead of waiting for cache expiry.
 function onEdit(e) {
+  try { recordACEEditHistory_(e); } catch (historyError) {}
   try {
     bumpACEDataVersion_();
     const sheet = e && e.range ? e.range.getSheet() : null;
@@ -5134,4 +5140,227 @@ function onEdit(e) {
       aceCacheRemove_(['ACE_VJ_PROFILE_DETAILS_V4_' + SpreadsheetApp.getActiveSpreadsheet().getId()]);
     }
   } catch (error) {}
+}
+
+// ====================================================
+// Data safety: weekly Drive backup, month lock, edit history
+// ====================================================
+const ACE_MONTH_LOCK_PROP_ = 'ACE_LOCKED_MONTHS';
+const ACE_MONTH_LOCK_DESC_ = 'ACE month lock';
+const ACE_BACKUP_FOLDER_PROP_ = 'ACE_BACKUP_FOLDER_ID';
+const ACE_BACKUP_LAST_PROP_ = 'ACE_LAST_BACKUP_AT';
+const ACE_BACKUP_KEEP_ = 8;
+const ACE_BACKUP_PREFIX_ = 'ACE Backup ';
+const ACE_EDIT_HISTORY_SHEET_ = 'ACE_Edit_History';
+const ACE_EDIT_HISTORY_MAX_ROWS_ = 5000;
+
+function getACELockedMonths_() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(ACE_MONTH_LOCK_PROP_);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.map(String) : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function isACEMonthLocked_(sheetName) {
+  const name = String(sheetName || '').trim();
+  return !!name && getACELockedMonths_().indexOf(name) !== -1;
+}
+
+// Throws a user-facing error when an app write targets a locked month.
+function assertACEMonthUnlocked_(sheetName) {
+  if (isACEMonthLocked_(sheetName)) {
+    throw aceUserError_('เดือน ' + sheetName + ' ถูกล็อกแล้ว แก้ไขไม่ได้ ให้ SUPER_ADMIN ปลดล็อกก่อน');
+  }
+}
+
+function applyACESheetProtection_(sheet, locked) {
+  sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (protection) {
+    if (protection.getDescription() === ACE_MONTH_LOCK_DESC_) protection.remove();
+  });
+  if (!locked) return true;
+  const protection = sheet.protect().setDescription(ACE_MONTH_LOCK_DESC_);
+  const editors = protection.getEditors();
+  if (editors.length) protection.removeEditors(editors);
+  if (protection.canDomainEdit()) protection.setDomainEdit(false);
+  return true;
+}
+
+function updateACEMonthLock(sheetName, locked, sessionToken) {
+  try {
+    const session = requireAdminSession_(sessionToken, ['SUPER_ADMIN']);
+    const name = String(sheetName || '').trim();
+    const sheet = name ? SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name) : null;
+    if (!sheet || !isMonthlySheetName_(name)) throw aceUserError_('ไม่พบชีตรายเดือนนี้');
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    let protectedOk = false;
+    try {
+      const list = getACELockedMonths_().filter(function (item) { return item !== name; });
+      if (locked) list.push(name);
+      PropertiesService.getScriptProperties().setProperty(ACE_MONTH_LOCK_PROP_, JSON.stringify(list));
+      try { protectedOk = applyACESheetProtection_(sheet, !!locked); } catch (protectError) { protectedOk = false; }
+    } finally {
+      lock.releaseLock();
+    }
+    saveLog_(locked ? 'LOCK_MONTH' : 'UNLOCK_MONTH', (locked ? 'ล็อกเดือน ' : 'ปลดล็อกเดือน ') + name, session.displayName, 'SUCCESS');
+    return { success: true, sheetName: name, locked: !!locked, sheetProtected: protectedOk };
+  } catch (error) {
+    return { success: false, error: acePublicError_(error) };
+  }
+}
+
+function getACEBackupFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty(ACE_BACKUP_FOLDER_PROP_);
+  if (id) {
+    try {
+      const existing = DriveApp.getFolderById(id);
+      if (!existing.isTrashed()) return existing;
+    } catch (error) {}
+  }
+  const folder = DriveApp.createFolder('ACE Backups');
+  props.setProperty(ACE_BACKUP_FOLDER_PROP_, folder.getId());
+  return folder;
+}
+
+// Copies the whole spreadsheet into the "ACE Backups" Drive folder and keeps
+// the newest ACE_BACKUP_KEEP_ copies (older ones go to Drive trash, so they can
+// still be restored for 30 days).
+function runACEBackup_(byUser) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const folder = getACEBackupFolder_();
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HHmm');
+  const copy = DriveApp.getFileById(ss.getId()).makeCopy(ACE_BACKUP_PREFIX_ + stamp + ' - ' + ss.getName(), folder);
+  const files = [];
+  const iterator = folder.getFiles();
+  while (iterator.hasNext()) {
+    const file = iterator.next();
+    if (file.getName().indexOf(ACE_BACKUP_PREFIX_) === 0) files.push(file);
+  }
+  files.sort(function (a, b) { return b.getDateCreated().getTime() - a.getDateCreated().getTime(); });
+  files.slice(ACE_BACKUP_KEEP_).forEach(function (file) { file.setTrashed(true); });
+  PropertiesService.getScriptProperties().setProperty(ACE_BACKUP_LAST_PROP_, new Date().toISOString());
+  saveLog_('BACKUP', 'สำรองข้อมูลไปที่ Drive: ' + copy.getName(), byUser || 'System', 'SUCCESS');
+  return copy;
+}
+
+// Installed weekly trigger handler. Refuses direct calls from the web app.
+function aceWeeklyBackup(event) {
+  const triggerId = event && event.triggerUid ? String(event.triggerUid) : '';
+  if (!triggerId || !ScriptApp.getProjectTriggers().some(function (trigger) { return String(trigger.getUniqueId()) === triggerId; })) {
+    throw aceUserError_('ฟังก์ชันนี้ใช้ได้เฉพาะ Trigger ที่ติดตั้งไว้');
+  }
+  try {
+    runACEBackup_('Weekly trigger');
+  } catch (error) {
+    saveLog_('BACKUP', 'สำรองข้อมูลอัตโนมัติไม่สำเร็จ: ' + (error.message || error), 'System', 'FAILED');
+    throw error;
+  }
+}
+
+function createACEBackupNow(sessionToken) {
+  try {
+    const session = requireAdminSession_(sessionToken, ['SUPER_ADMIN']);
+    const copy = runACEBackup_(session.displayName);
+    return { success: true, message: 'สำรองข้อมูลเรียบร้อย: ' + copy.getName() };
+  } catch (error) {
+    saveLog_('BACKUP', 'สำรองข้อมูลไม่สำเร็จ: ' + (error.message || error), 'System', 'FAILED');
+    return { success: false, error: acePublicError_(error) };
+  }
+}
+
+function setupACEWeeklyBackup(enabled, sessionToken) {
+  try {
+    const session = requireAdminSession_(sessionToken, ['SUPER_ADMIN']);
+    ScriptApp.getProjectTriggers().forEach(function (trigger) {
+      if (trigger.getHandlerFunction() === 'aceWeeklyBackup') ScriptApp.deleteTrigger(trigger);
+    });
+    if (enabled) {
+      ScriptApp.newTrigger('aceWeeklyBackup').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(3)
+        .inTimezone(Session.getScriptTimeZone()).create();
+    }
+    saveLog_('BACKUP_SCHEDULE', enabled ? 'เปิดสำรองข้อมูลอัตโนมัติทุกวันจันทร์ 03:00' : 'ปิดสำรองข้อมูลอัตโนมัติ', session.displayName, 'SUCCESS');
+    return { success: true, enabled: !!enabled };
+  } catch (error) {
+    return { success: false, error: acePublicError_(error) };
+  }
+}
+
+function getACEDataSafety(sessionToken) {
+  try {
+    requireAdminSession_(sessionToken, ['SUPER_ADMIN']);
+    const tz = Session.getScriptTimeZone();
+    const props = PropertiesService.getScriptProperties();
+    const locked = getACELockedMonths_();
+    const months = SpreadsheetApp.getActiveSpreadsheet().getSheets()
+      .map(function (sheet) { return sheet.getName(); })
+      .filter(isMonthlySheetName_)
+      .map(function (name) { return { sheetName: name, locked: locked.indexOf(name) !== -1 }; });
+    const lastIso = props.getProperty(ACE_BACKUP_LAST_PROP_);
+    const backups = [];
+    const folderId = props.getProperty(ACE_BACKUP_FOLDER_PROP_);
+    if (folderId) {
+      try {
+        const iterator = DriveApp.getFolderById(folderId).getFiles();
+        while (iterator.hasNext()) {
+          const file = iterator.next();
+          if (file.getName().indexOf(ACE_BACKUP_PREFIX_) !== 0) continue;
+          backups.push({ name: file.getName(), url: file.getUrl(), createdAt: Utilities.formatDate(file.getDateCreated(), tz, 'yyyy-MM-dd HH:mm'), t: file.getDateCreated().getTime() });
+        }
+      } catch (error) {}
+    }
+    backups.sort(function (a, b) { return b.t - a.t; });
+    return {
+      success: true,
+      months: months,
+      weeklyBackup: ScriptApp.getProjectTriggers().some(function (trigger) { return trigger.getHandlerFunction() === 'aceWeeklyBackup'; }),
+      lastBackupAt: lastIso ? Utilities.formatDate(new Date(lastIso), tz, 'yyyy-MM-dd HH:mm') : '',
+      backups: backups.map(function (item) { return { name: item.name, url: item.url, createdAt: item.createdAt }; }),
+      editHistory: getACEEditHistory_(200)
+    };
+  } catch (error) {
+    return { success: false, error: acePublicError_(error) };
+  }
+}
+
+function getACEEditHistory_(limit) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACE_EDIT_HISTORY_SHEET_);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const count = Math.min(limit || 200, sheet.getLastRow() - 1);
+  const tz = Session.getScriptTimeZone();
+  return sheet.getRange(sheet.getLastRow() - count + 1, 1, count, 6).getValues().reverse().map(function (row) {
+    return {
+      timestamp: row[0] instanceof Date ? Utilities.formatDate(row[0], tz, 'yyyy-MM-dd HH:mm:ss') : String(row[0] || ''),
+      sheetName: String(row[1] || ''),
+      range: String(row[2] || ''),
+      oldValue: String(row[3] === undefined ? '' : row[3]),
+      newValue: String(row[4] === undefined ? '' : row[4]),
+      user: String(row[5] || '')
+    };
+  });
+}
+
+// Called from onEdit: records manual spreadsheet edits (who/what/old/new).
+function recordACEEditHistory_(e) {
+  if (!e || !e.range) return;
+  const sheet = e.range.getSheet();
+  const name = sheet.getName();
+  if (name === ACE_EDIT_HISTORY_SHEET_ || name === 'System_Logs') return;
+  const ss = sheet.getParent();
+  let history = ss.getSheetByName(ACE_EDIT_HISTORY_SHEET_);
+  if (!history) {
+    history = ss.insertSheet(ACE_EDIT_HISTORY_SHEET_);
+    history.appendRow(['Timestamp', 'Sheet', 'Range', 'Old value', 'New value', 'User']);
+    history.setFrozenRows(1);
+  }
+  const single = e.range.getNumRows() === 1 && e.range.getNumColumns() === 1;
+  let user = '';
+  try { user = e.user ? e.user.getEmail() : ''; } catch (error) {}
+  const clip = function (value) { return String(value === undefined ? '' : value).slice(0, 300); };
+  history.appendRow([new Date(), name, e.range.getA1Notation(),
+    single ? clip(e.oldValue) : '(หลายเซลล์)', single ? clip(e.value) : '(หลายเซลล์)', user || '-']);
+  if (history.getLastRow() > ACE_EDIT_HISTORY_MAX_ROWS_ + 500) history.deleteRows(2, 500);
 }

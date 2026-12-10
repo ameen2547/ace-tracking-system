@@ -885,6 +885,47 @@
 
       <!-- 9. SYSTEM LOGS VIEW -->
       <div id="view-logs" class="hidden space-y-4">
+        <div id="data-safety-card" class="glass-card p-5 sm:p-6 rounded-3xl shadow-xl border border-slate-700/60">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-700/60 pb-4 mb-4">
+            <div>
+              <h3 class="font-black text-white text-lg"><i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i> ความปลอดภัยของข้อมูล</h3>
+              <p class="text-xs text-slate-400">สำรองข้อมูลลง Google Drive, ล็อกเดือนที่ปิดยอดแล้ว และดูประวัติการแก้ไขในชีต</p>
+            </div>
+            <button onclick="fetchDataSafety()" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-md">
+              <i class="fa-solid fa-rotate"></i><span>โหลดใหม่</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rounded-2xl border border-slate-700/60 bg-slate-900/40 p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="font-extrabold text-slate-100 text-sm"><i class="fa-solid fa-cloud-arrow-up text-sky-400 mr-1"></i> สำรองข้อมูล</h4>
+                <span id="safety-backup-auto" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">-</span>
+              </div>
+              <p class="text-xs text-slate-400">สำรองล่าสุด: <span id="safety-backup-last" class="font-bold text-slate-200">-</span> · เก็บไว้ 8 ชุดล่าสุด</p>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="createBackupNow()" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-xl text-xs font-bold transition"><i class="fa-solid fa-floppy-disk mr-1"></i>สำรองตอนนี้</button>
+                <button id="safety-backup-toggle" onclick="toggleWeeklyBackup()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition">เปิดสำรองอัตโนมัติทุกวันจันทร์</button>
+              </div>
+              <ul id="safety-backup-list" class="text-xs text-slate-300 space-y-1 max-h-40 overflow-y-auto custom-scrollbar"></ul>
+            </div>
+            <div class="rounded-2xl border border-slate-700/60 bg-slate-900/40 p-4 space-y-3">
+              <h4 class="font-extrabold text-slate-100 text-sm"><i class="fa-solid fa-lock text-amber-400 mr-1"></i> ล็อกเดือน</h4>
+              <p class="text-xs text-slate-400">เดือนที่ล็อกแล้วจะบันทึกคะแนน ตาราง MC หรือเป้า KPI ผ่านระบบไม่ได้ และชีตจะถูกป้องกันไม่ให้คนอื่นแก้</p>
+              <div id="safety-month-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            </div>
+          </div>
+          <div class="mt-4">
+            <h4 class="font-extrabold text-slate-100 text-sm mb-2"><i class="fa-solid fa-pen-to-square text-indigo-400 mr-1"></i> ประวัติการแก้ไขในชีต (200 รายการล่าสุด)</h4>
+            <div class="overflow-x-auto custom-scrollbar max-h-[360px] overflow-y-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-800/70 text-slate-200 font-extrabold sticky top-0">
+                  <tr><th class="p-2.5 w-36">วัน-เวลา</th><th class="p-2.5">ชีต</th><th class="p-2.5 w-20">เซลล์</th><th class="p-2.5">ค่าเดิม</th><th class="p-2.5">ค่าใหม่</th><th class="p-2.5">ผู้แก้</th></tr>
+                </thead>
+                <tbody id="safety-history-body" class="divide-y divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
         <div class="glass-card p-5 sm:p-6 rounded-3xl shadow-xl border border-slate-700/60">
           <div
             class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-700/60 pb-4 mb-4">
@@ -3557,6 +3598,7 @@ if (viewName === 'monthly-stats') {
 
     function fetchSystemLogs() {
       if (typeof google !== 'undefined' && google.script && google.script.run) {
+        fetchDataSafety();
         google.script.run
           .withSuccessHandler(logs => {
             const tbody = document.getElementById('logs-table-body');
@@ -3586,6 +3628,78 @@ if (viewName === 'monthly-stats') {
           })
           .getSystemLogs(getAdminSessionToken());
       }
+    }
+
+    let dataSafetyState_ = null;
+
+    function fetchDataSafety() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      google.script.run
+        .withSuccessHandler(renderDataSafety)
+        .withFailureHandler(err => showToast((err && err.message) || 'โหลดข้อมูลไม่สำเร็จ', 'error'))
+        .getACEDataSafety(getAdminSessionToken());
+    }
+
+    function renderDataSafety(res) {
+      if (!res || !res.success) {
+        showToast((res && res.error) || 'โหลดข้อมูลความปลอดภัยไม่สำเร็จ', 'error');
+        return;
+      }
+      dataSafetyState_ = res;
+      const auto = document.getElementById('safety-backup-auto');
+      auto.textContent = res.weeklyBackup ? 'อัตโนมัติ: เปิด' : 'อัตโนมัติ: ปิด';
+      auto.className = 'text-[10px] font-black px-2 py-0.5 rounded-full ' + (res.weeklyBackup ? 'bg-emerald-500/15 text-emerald-200' : 'bg-slate-700 text-slate-300');
+      document.getElementById('safety-backup-toggle').textContent = res.weeklyBackup ? 'ปิดสำรองอัตโนมัติ' : 'เปิดสำรองอัตโนมัติทุกวันจันทร์';
+      document.getElementById('safety-backup-last').textContent = res.lastBackupAt || 'ยังไม่เคยสำรอง';
+      document.getElementById('safety-backup-list').innerHTML = (res.backups || []).map(b =>
+        `<li class="flex justify-between gap-2"><a href="${aceEsc_(b.url)}" target="_blank" rel="noopener" class="text-sky-300 hover:underline truncate">${aceEsc_(b.name)}</a><span class="text-slate-500 shrink-0">${aceEsc_(b.createdAt)}</span></li>`
+      ).join('') || '<li class="text-slate-500">ยังไม่มีไฟล์สำรอง</li>';
+      document.getElementById('safety-month-list').innerHTML = (res.months || []).map((m, i) =>
+        `<button onclick="toggleMonthLock(${i})" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition ${m.locked ? 'border-amber-500/50 bg-amber-500/10 text-amber-200' : 'border-slate-700 bg-slate-800/60 text-slate-200 hover:bg-slate-700'}"><span class="truncate">${aceEsc_(m.sheetName)}</span><i class="fa-solid ${m.locked ? 'fa-lock' : 'fa-lock-open text-slate-500'}"></i></button>`
+      ).join('') || '<p class="text-xs text-slate-500">ไม่พบชีตรายเดือน</p>';
+      document.getElementById('safety-history-body').innerHTML = (res.editHistory || []).map(h =>
+        `<tr class="hover:bg-slate-800/60"><td class="p-2.5 text-slate-400">${aceEsc_(h.timestamp)}</td><td class="p-2.5 text-slate-200">${aceEsc_(h.sheetName)}</td><td class="p-2.5 text-indigo-300 font-bold">${aceEsc_(h.range)}</td><td class="p-2.5 text-rose-300">${aceEsc_(h.oldValue)}</td><td class="p-2.5 text-emerald-300">${aceEsc_(h.newValue)}</td><td class="p-2.5 text-slate-300">${aceEsc_(h.user)}</td></tr>`
+      ).join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-400">ยังไม่มีการแก้ไขในชีต</td></tr>';
+    }
+
+    function createBackupNow() {
+      google.script.run
+        .withSuccessHandler(res => {
+          showToast(res && res.success ? res.message : ((res && res.error) || 'สำรองข้อมูลไม่สำเร็จ'), res && res.success ? 'success' : 'error');
+          fetchDataSafety();
+        })
+        .withFailureHandler(err => showToast((err && err.message) || 'สำรองข้อมูลไม่สำเร็จ', 'error'))
+        .createACEBackupNow(getAdminSessionToken());
+    }
+
+    function toggleWeeklyBackup() {
+      const enable = !(dataSafetyState_ && dataSafetyState_.weeklyBackup);
+      google.script.run
+        .withSuccessHandler(res => {
+          showToast(res && res.success ? (enable ? 'เปิดสำรองอัตโนมัติทุกวันจันทร์ 03:00 แล้ว' : 'ปิดสำรองอัตโนมัติแล้ว') : ((res && res.error) || 'ตั้งค่าไม่สำเร็จ'), res && res.success ? 'success' : 'error');
+          fetchDataSafety();
+        })
+        .withFailureHandler(err => showToast((err && err.message) || 'ตั้งค่าไม่สำเร็จ', 'error'))
+        .setupACEWeeklyBackup(enable, getAdminSessionToken());
+    }
+
+    function toggleMonthLock(index) {
+      const month = dataSafetyState_ && dataSafetyState_.months ? dataSafetyState_.months[index] : null;
+      if (!month) return;
+      const lock = !month.locked;
+      if (!confirm((lock ? 'ล็อกเดือน ' : 'ปลดล็อกเดือน ') + month.sheetName + ' ?')) return;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success) {
+            const note = lock && !res.sheetProtected ? ' (ป้องกันชีตไม่สำเร็จ แต่ระบบจะไม่ให้บันทึกผ่านเว็บ)' : '';
+            showToast((lock ? 'ล็อกเดือน ' : 'ปลดล็อกเดือน ') + res.sheetName + ' แล้ว' + note, 'success');
+          } else {
+            showToast((res && res.error) || 'ทำรายการไม่สำเร็จ', 'error');
+          }
+          fetchDataSafety();
+        })
+        .withFailureHandler(err => showToast((err && err.message) || 'ทำรายการไม่สำเร็จ', 'error'))
+        .updateACEMonthLock(month.sheetName, lock, getAdminSessionToken());
     }
 
     function openExportModal(type) {
