@@ -763,7 +763,17 @@ function verifyAdminPasscode(passcode, username) {
   return verifyAdminAccess(passcode, username);
 }
 
+// Runs addNewMemberToSheet__write_ and then expires cached reads, so the change shows at once.
 function addNewMemberToSheet(targetSheetName, teamName, shiftName, vjName, adminUser, sessionToken) {
+  try {
+    return addNewMemberToSheet__write_.apply(this, arguments);
+  } finally {
+    invalidateACEDataCache_();
+    invalidateACEKPIDashboardCache_();
+  }
+}
+
+function addNewMemberToSheet__write_(targetSheetName, teamName, shiftName, vjName, adminUser, sessionToken) {
   try {
     const session = requireAdminSession_(sessionToken);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -978,7 +988,17 @@ function getIndividualKPISetupData() {
   }
 }
 
+// Runs saveIndividualKPIData__write_ and then expires cached reads, so the change shows at once.
 function saveIndividualKPIData(vjName, team, target, actual, notes, adminUser, sessionToken) {
+  try {
+    return saveIndividualKPIData__write_.apply(this, arguments);
+  } finally {
+    invalidateACEDataCache_();
+    invalidateACEKPIDashboardCache_();
+  }
+}
+
+function saveIndividualKPIData__write_(vjName, team, target, actual, notes, adminUser, sessionToken) {
   const lock = LockService.getDocumentLock();
   try {
     const session = requireAdminSession_(sessionToken);
@@ -1370,7 +1390,17 @@ function initMCSheets_() {
 /**
  * 6. บันทึกล็อกประวัติการจ่าย Bonus MC ลงใน Google Sheets
  */
+// Runs saveMCBonusLogs__write_ and then expires cached reads, so the change shows at once.
 function saveMCBonusLogs(bonusLogsArray, adminUser, sessionToken) {
+  try {
+    return saveMCBonusLogs__write_.apply(this, arguments);
+  } finally {
+    invalidateACEDataCache_();
+    invalidateACEKPIDashboardCache_();
+  }
+}
+
+function saveMCBonusLogs__write_(bonusLogsArray, adminUser, sessionToken) {
   try {
     const session = requireAdminSession_(sessionToken);
     if (!Array.isArray(bonusLogsArray) || bonusLogsArray.length === 0) {
@@ -2088,6 +2118,12 @@ function initMCModuleSheets_() {
  */
 function getMCSchedules(startDateStr, endDateStr, mcFilter, teamFilter, targetSheetName) {
   try { requireAdminSession_(arguments[5]); } catch (authError) { return { success: false, error: authError.message, schedules: [] }; }
+  const args = Array.prototype.slice.call(arguments);
+  return aceCachedResponse_('getMCSchedules', [startDateStr, endDateStr, mcFilter, teamFilter, targetSheetName], () => getMCSchedules__compute_.apply(null, args));
+}
+
+function getMCSchedules__compute_(startDateStr, endDateStr, mcFilter, teamFilter, targetSheetName) {
+  try { requireAdminSession_(arguments[5]); } catch (authError) { return { success: false, error: authError.message, schedules: [] }; }
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const activeSheet = targetSheetName ? ss.getSheetByName(targetSheetName) : getLatestMonthlySheet_(ss);
@@ -2182,7 +2218,17 @@ function getMCSchedules(startDateStr, endDateStr, mcFilter, teamFilter, targetSh
 /**
  * 4. บันทึกตารางงาน MC (saveMCSchedule)
  */
+// Runs saveMCSchedule__write_ and then expires cached reads, so the change shows at once.
 function saveMCSchedule(payload, adminUser, sessionToken) {
+  try {
+    return saveMCSchedule__write_.apply(this, arguments);
+  } finally {
+    invalidateACEDataCache_();
+    invalidateACEKPIDashboardCache_();
+  }
+}
+
+function saveMCSchedule__write_(payload, adminUser, sessionToken) {
   try {
     const session = requireAdminSession_(sessionToken);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -2753,7 +2799,7 @@ function getLatestMonthlySheet_(ss) {
 // Cached wrapper (see aceCachedResponse_); the original logic is getTVDashboardData__compute_.
 function getTVDashboardData(targetSheetName, selectedDay) {
   const args = Array.prototype.slice.call(arguments);
-  return aceCachedResponse_('getTVDashboardData', [targetSheetName, selectedDay], () => getTVDashboardData__compute_.apply(null, args), 20);
+  return aceCachedResponse_('getTVDashboardData', [targetSheetName, selectedDay], () => getTVDashboardData__compute_.apply(null, args), 30);
 }
 
 function getTVDashboardData__compute_(targetSheetName, selectedDay) {
@@ -2941,6 +2987,16 @@ function translateText(text, targetLang) {
 }
 
 function getSheetList(sessionToken) {
+  try {
+    requireAdminSession_(sessionToken);
+  } catch (error) {
+    return { success: false, error: acePublicError_(error) };
+  }
+  // The list of month tabs rarely changes; cache it for 10 minutes.
+  return aceCachedResponse_('getSheetList', [], () => getSheetList__compute_(sessionToken), 600);
+}
+
+function getSheetList__compute_(sessionToken) {
   try {
     requireAdminSession_(sessionToken);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -3340,7 +3396,17 @@ function autoResetDailyData(event) {
   return autoResetDailyData_();
 }
 
+// Runs autoResetDailyData__write_ and then expires cached reads, so the change shows at once.
 function autoResetDailyData_() {
+  try {
+    return autoResetDailyData__write_.apply(this, arguments);
+  } finally {
+    invalidateACEDataCache_();
+    invalidateACEKPIDashboardCache_();
+  }
+}
+
+function autoResetDailyData__write_() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -4529,7 +4595,17 @@ function getDashboardData() {
 /**
  * ดึง URL รูปโปรไฟล์ TikTok จาก ID เขียนกลับลงใน Google Sheets
  */
+// Runs fetchTikTokProfilesWorker__write_ and then expires cached reads, so the change shows at once.
 function fetchTikTokProfilesWorker_(sessionToken) {
+  try {
+    return fetchTikTokProfilesWorker__write_.apply(this, arguments);
+  } finally {
+    invalidateACEDataCache_();
+    invalidateACEKPIDashboardCache_();
+  }
+}
+
+function fetchTikTokProfilesWorker__write_(sessionToken) {
   const session = requireAdminSession_(sessionToken, ['SUPER_ADMIN']);
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('vj mc all');
   if (!sheet) return;
@@ -4947,7 +5023,9 @@ function getMonthlySheetNames(sessionToken) {
 // =====================================================================
 const ACE_CACHE_CHUNK_CHARS_ = 90000;
 const ACE_CACHE_MAX_CHUNKS_ = 40;
-const ACE_RESPONSE_CACHE_TTL_SECONDS_ = 45;
+// Every web write and every manual edit (onEdit) changes the data version, so
+// cached reads never outlive a change made through those paths.
+const ACE_RESPONSE_CACHE_TTL_SECONDS_ = 180;
 const ACE_DATA_VERSION_KEY_ = 'ACE_DATA_VERSION_V1';
 
 function aceCachePut_(key, value, ttlSeconds) {

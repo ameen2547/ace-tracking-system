@@ -47,6 +47,8 @@
   let passcodeElement = null;
   let submitElement = null;
   const waitingCallbacks = [];
+  let optimisticToken_ = '';
+  let optimisticUsed_ = false;
   let sharedSidebar = null;
   let mobileInstallPrompt_ = null;
   const installNoticeDismissedKey_ = 'ACE_MOBILE_INSTALL_NOTICE_DISMISSED_V1';
@@ -718,6 +720,11 @@
   }
 
   function completeLogin_(token, role, user, isFreshLogin) {
+    if (isFreshLogin && optimisticUsed_ && optimisticToken_ && optimisticToken_ !== token) {
+      try { sessionStorage.setItem(SESSION_KEY, token); } catch (error) {}
+      window.location.reload();
+      return;
+    }
     currentToken = token;
     try { sessionStorage.setItem(SESSION_KEY, token); } catch (error) {}
     currentRole = String(role || 'ADMIN').toUpperCase();
@@ -747,6 +754,8 @@
       return;
     }
     setStatus_('กำลังตรวจสอบเซสชันที่บันทึกไว้...');
+    currentToken = cachedToken;
+    optimisticToken_ = cachedToken;
     const runner = runWith_(result => {
       if (result && result.success) {
         completeLogin_(cachedToken, result.role, result);
@@ -794,8 +803,15 @@
       callback.onReady(currentToken);
       return;
     }
-    waitingCallbacks.push(callback);
     validateStoredSession_();
+    // A token saved in this tab is very likely still valid: start loading data
+    // now, in parallel with the session check, instead of waiting for it.
+    if (optimisticToken_ && currentToken === optimisticToken_) {
+      optimisticUsed_ = true;
+      try { callback.onReady(currentToken); } catch (error) { callback.onError(error.message || String(error)); }
+      return;
+    }
+    waitingCallbacks.push(callback);
   };
   window.withACEAdminSession_ = window.requireACELoginOnStartup_;
   window.getACEUserRole_ = function () { return authenticated ? currentRole : 'GUEST'; };
@@ -878,9 +894,29 @@
     }
     return { title, subtitle: chinese ? '请稍候，系统正在处理您的请求。' : english ? 'Please wait while the system processes your request.' : 'โปรดรอสักครู่ ระบบกำลังดำเนินการตามคำขอ' };
   }
+  // Reads show a slim progress bar at the top instead of blocking the page;
+  // the full-screen card is kept for saves and exports.
+  let progressBar_ = null;
+  function setProgress_(active) {
+    if (!document.body) return;
+    if (!progressBar_) {
+      progressBar_ = document.createElement('div');
+      progressBar_.id = 'ace-progress-bar';
+      progressBar_.innerHTML = '<span></span>';
+      document.body.appendChild(progressBar_);
+      const css = document.createElement('style');
+      css.textContent = '#ace-progress-bar{position:fixed;top:0;left:0;right:0;z-index:2147482500;height:3px;pointer-events:none;opacity:0;transition:opacity .25s}#ace-progress-bar.is-active{opacity:1}#ace-progress-bar span{position:absolute;inset:0 auto 0 0;width:40%;background:linear-gradient(90deg,#6366f1,#ec4899,#f5b544);border-radius:0 3px 3px 0;animation:ace-progress 1.1s ease-in-out infinite}@keyframes ace-progress{0%{left:-40%}100%{left:100%}}';
+      document.head.appendChild(css);
+    }
+    progressBar_.classList.toggle('is-active', !!active);
+  }
+  function isBlockingOperation_(method) {
+    return /save|add|update|delete|create|sync|write|record|export|pdf|excel|download|login|distribute|setup|import/i.test(String(method || '')) && !/^get/i.test(String(method || ''));
+  }
   function showOperationStatus_(method) {
     const name = String(method || '');
     statusCallCounts_[name] = (statusCallCounts_[name] || 0) + 1;
+    if (!isBlockingOperation_(name)) { setProgress_(true); return; }
     // TV data refreshes automatically every 15 seconds. Show the modal for the
     // first page load only; subsequent polling should not interrupt the board.
     if (name === 'getTVDashboardData' && statusCallCounts_[name] > 1) return;
@@ -893,46 +929,136 @@
   }
   function finishOperationStatus_() {
     pendingRpcCount_ = Math.max(0, pendingRpcCount_ - 1);
+    if (!pendingRpcCount_) setProgress_(false);
     if (!pendingRpcCount_ && statusModal_) window.setTimeout(() => {
       if (!pendingRpcCount_ && statusModal_) statusModal_.classList.remove('is-visible');
     }, 180);
   }
+  // Read calls that are safe to cache for a short time in this tab and to retry.
+  const ACE_READ_RPC_ = /^(getSheetList|getDataFromSheet|getDailySummaryData|getDailyStatsSummary|getWeeklyStatsSummary|getACETrackingMonthlyStatsSummary|getMultiMonthComparisonData|getVJMultiMonthComparison|getMCSchedules|getMCBonusSummary|getMCBonusReport|getWeeklyMCBonusSummary|getMonthlyMCBonusSummary|getMonthlyMCBonusFromTeamData|getMCModalDataOptions|getVJBonusPayload|getVJAndTeamKPIData|getIndividualKPISetupData|getVJListForIndividualKPI|getSheetData|getDashboardData|getKPIDashboardData|getMonthlyStatsSummary|getMonthlyComparisonData|getKPITargetsMapForAdmin|getMonthlySheetNames|getVJAvatarMap|getVJProfilesMap|getTeamDataSchedules|getStatusOverrides|getACEVJIdentityMap|getACECurrentUserProfile|getACEWebAppUrl)$/;
+  const ACE_TOKEN_RPC_ = /^(getSheetList|getDataFromSheet|getDailySummaryData|getDailyStatsSummary|getWeeklyStatsSummary|getACETrackingMonthlyStatsSummary|getMultiMonthComparisonData|getVJMultiMonthComparison|getMCSchedules|getMCBonusSummary|getMCBonusReport|getWeeklyMCBonusSummary|getMonthlyMCBonusSummary|getMonthlyMCBonusFromTeamData|getMCModalDataOptions|getVJBonusPayload|getVJAndTeamKPIData|getIndividualKPISetupData|getVJListForIndividualKPI|distributeKPI|getSheetData|getDashboardData|getMonthlyStatsSummary|getMonthlyComparisonData|getKPITargetsMapForAdmin|getMonthlySheetNames|getVJAvatarMap|getVJProfilesMap|getTeamDataSchedules|getStatusOverrides|translateText)$/;
+  const RPC_CACHE_PREFIX_ = 'ACE_RPC_CACHE_V1:';
+  const RPC_CACHE_TTL_MS_ = 30000;
+  const RPC_TIMEOUT_MS_ = 90000;
+  const rpcInFlight_ = Object.create(null);
+  function rpcCacheKey_(method, args) {
+    // The session token is not part of the key; the cache lives in this tab only.
+    const clean = args.filter(value => !(currentToken && value === currentToken));
+    try { return RPC_CACHE_PREFIX_ + method + ':' + JSON.stringify(clean); } catch (error) { return ''; }
+  }
+  function rpcCacheGet_(key) {
+    if (!key) return undefined;
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return undefined;
+      const entry = JSON.parse(raw);
+      if (!entry || Date.now() - entry.t > RPC_CACHE_TTL_MS_) { sessionStorage.removeItem(key); return undefined; }
+      return entry.v;
+    } catch (error) { return undefined; }
+  }
+  function rpcCachePut_(key, value) {
+    if (!key || !value || value.success === false) return;
+    try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), v: value })); }
+    catch (error) { window.aceClearRpcCache_(); }
+  }
+  window.aceClearRpcCache_ = function () {
+    try {
+      Object.keys(sessionStorage).forEach(key => { if (key.indexOf(RPC_CACHE_PREFIX_) === 0) sessionStorage.removeItem(key); });
+    } catch (error) {}
+  };
+  function isTransientRpcError_(error) {
+    const text = String(error && (error.message || error) || '');
+    return /network|timed? ?out|timeout|failed to fetch|NetworkError|503|502|500|Service (invoked|unavailable)|ไม่สามารถเชื่อมต่อ|Internal error|try again/i.test(text);
+  }
+  function friendlyRpcError_(error) {
+    const text = String(error && (error.message || error) || '');
+    if (/network|failed to fetch|NetworkError/i.test(text)) return 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาตรวจสอบสัญญาณแล้วลองใหม่';
+    if (/timed? ?out|timeout|exceeded maximum execution/i.test(text)) return 'ระบบใช้เวลานานเกินไป กรุณาลองใหม่อีกครั้ง';
+    if (/too many|invoked too many|rate/i.test(text)) return 'มีผู้ใช้งานพร้อมกันจำนวนมาก กรุณารอสักครู่แล้วลองใหม่';
+    return '';
+  }
+
   function installOperationStatusBridge_() {
     if (!(window.google && google.script && google.script.run) || google.script.run.__aceStatusBridge) return false;
     try {
       const scriptApi = google.script;
       const originalRunner = scriptApi.run;
-      const baseRunner = originalRunner
-        .withSuccessHandler(function () { finishOperationStatus_(); })
-        .withFailureHandler(function () { finishOperationStatus_(); });
-      function wrapRunner_(runner) {
-        return new Proxy(runner, { get(target, property) {
+
+      // Calls the real google.script.run once, with timeout and one retry for reads.
+      function invoke_(method, args, onSuccess, onFailure, userObject, attempt) {
+        let settled = false;
+        let runner = originalRunner
+          .withSuccessHandler(result => { if (settled) return; settled = true; window.clearTimeout(timer); onSuccess(result, userObject); })
+          .withFailureHandler(error => {
+            if (settled) return;
+            settled = true; window.clearTimeout(timer);
+            if (ACE_READ_RPC_.test(method) && attempt < 1 && isTransientRpcError_(error)) {
+              window.setTimeout(() => invoke_(method, args, onSuccess, onFailure, userObject, attempt + 1), 1200);
+              return;
+            }
+            onFailure(error, userObject);
+          });
+        const timer = window.setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          onFailure(new Error('timeout'), userObject);
+        }, RPC_TIMEOUT_MS_);
+        runner[method].apply(runner, args);
+      }
+
+      function wrapRunner_(state) {
+        return new Proxy({}, { get(_target, property) {
           if (property === '__aceStatusBridge') return true;
-          if (property === 'withSuccessHandler') return callback => wrapRunner_(target.withSuccessHandler(function () {
-            try { if (typeof callback === 'function') return callback.apply(this, arguments); }
-            finally { finishOperationStatus_(); }
-          }));
-          if (property === 'withFailureHandler') return callback => wrapRunner_(target.withFailureHandler(function () {
-            try { if (typeof callback === 'function') return callback.apply(this, arguments); }
-            finally { finishOperationStatus_(); }
-          }));
-          if (property === 'withUserObject') return userObject => wrapRunner_(target.withUserObject(userObject));
-          const value = Reflect.get(target, property, target);
+          if (property === 'withSuccessHandler') return callback => wrapRunner_(Object.assign({}, state, { success: callback }));
+          if (property === 'withFailureHandler') return callback => wrapRunner_(Object.assign({}, state, { failure: callback }));
+          if (property === 'withUserObject') return userObject => wrapRunner_(Object.assign({}, state, { userObject: userObject, hasUserObject: true }));
+          const value = Reflect.get(originalRunner, property);
           if (typeof value !== 'function') return value;
           return function () {
-            pendingRpcCount_++;
             const methodName = String(property);
+            const args = Array.prototype.slice.call(arguments);
+            if (ACE_TOKEN_RPC_.test(methodName) && currentToken && args[args.length - 1] !== currentToken) args.push(currentToken);
+            const success = typeof state.success === 'function' ? state.success : function () {};
+            const failure = typeof state.failure === 'function' ? state.failure : function (error) {
+              const friendly = friendlyRpcError_(error);
+              if (friendly && window.aceToast_) window.aceToast_(friendly, 'error');
+            };
+            const isRead = ACE_READ_RPC_.test(methodName);
+            if (!isRead) window.aceClearRpcCache_(); // any write makes cached reads stale
+            const key = isRead ? rpcCacheKey_(methodName, args) : '';
+            const cached = rpcCacheGet_(key);
+            if (cached !== undefined) {
+              window.setTimeout(() => success(cached, state.userObject), 0);
+              return;
+            }
+            const deliver = (fn, payload) => { try { fn(payload, state.userObject); } finally { finishOperationStatus_(); } };
+            pendingRpcCount_++;
             showOperationStatus_(methodName);
+            // Identical reads already on their way share one server call.
+            if (key && rpcInFlight_[key]) {
+              rpcInFlight_[key].push({ ok: result => deliver(success, result), fail: error => deliver(failure, error) });
+              return;
+            }
+            const waiters = key ? (rpcInFlight_[key] = []) : [];
             try {
-              const args = Array.prototype.slice.call(arguments);
-              const tokenRequired = /^(getSheetList|getDataFromSheet|getDailySummaryData|getDailyStatsSummary|getWeeklyStatsSummary|getACETrackingMonthlyStatsSummary|getMultiMonthComparisonData|getVJMultiMonthComparison|getMCSchedules|getMCBonusSummary|getMCBonusReport|getWeeklyMCBonusSummary|getMonthlyMCBonusSummary|getMonthlyMCBonusFromTeamData|getMCModalDataOptions|getVJBonusPayload|getVJAndTeamKPIData|getIndividualKPISetupData|getVJListForIndividualKPI|distributeKPI|getSheetData|getDashboardData|getMonthlyStatsSummary|getMonthlyComparisonData|getKPITargetsMapForAdmin|getMonthlySheetNames|getVJAvatarMap|getVJProfilesMap|getTeamDataSchedules|getStatusOverrides|translateText)$/.test(methodName);
-              if (tokenRequired && currentToken && args[args.length - 1] !== currentToken) args.push(currentToken);
-              return value.apply(target, args);
-            } catch (error) { finishOperationStatus_(); throw error; }
+              invoke_(methodName, args, result => {
+                if (key) { rpcCachePut_(key, result); delete rpcInFlight_[key]; }
+                deliver(success, result);
+                waiters.forEach(waiter => waiter.ok(result));
+              }, error => {
+                if (key) delete rpcInFlight_[key];
+                deliver(failure, error);
+                waiters.forEach(waiter => waiter.fail(error));
+              }, state.userObject, 0);
+            } catch (error) {
+              if (key) delete rpcInFlight_[key];
+              finishOperationStatus_();
+              throw error;
+            }
           };
         }});
       }
-      const proxy = wrapRunner_(baseRunner);
+      const proxy = wrapRunner_({});
       try { scriptApi.run = proxy; } catch (error) {}
       if (scriptApi.run !== proxy) {
         const descriptor = Object.getOwnPropertyDescriptor(scriptApi, 'run');
