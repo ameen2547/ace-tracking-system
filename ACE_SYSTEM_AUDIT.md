@@ -35,7 +35,7 @@ Flow: browser page → Apps Script HTML routing or `google.script.run`/web-app P
 | High (partially addressed) | KPI target lookup did not consistently scope stored targets by selected month. | Active mapping now takes the requested monthly sheet and applies that month’s override over default. Confirm historical target policy with real workbook rows. |
 | High (addressed with compatibility limitation) | KPI page could create/fill a missing month with generated sample data. | Removed automatic mock-sheet creation; missing selected sheet returns an error. Verify UI empty/error handling in browser. |
 | High / security | Admin passcodes are stored in plain text in `Admin_Users`; anyone with spreadsheet access can read them. Weak default `1234` is rejected, but login throttling/lockout is not implemented. | Bootstrap and new Admin creation write the entered passcode as plain text. Older `sha256$...` records cannot be reversed and will no longer authenticate; reset those accounts through the bootstrap flow. Limit access to the spreadsheet and do not reuse these passcodes. Plain-text storage is a deliberate security downgrade; hashing or a managed identity provider is safer. |
-| High / unresolved | Some legacy server catch blocks return `error.toString()` and may expose internal detail. | Not all read endpoints were normalized in this pass; review and sanitize remaining error responses before broad exposure. |
+| High (addressed 2026-12-10) | Some legacy server catch blocks returned `error.toString()` and could expose internal detail. | Catch blocks now return `acePublicError_()`: messages thrown with `aceUserError_()` are kept; other exceptions are logged with `console.error` and replaced by a generic message. |
 | High / data integrity | `Team Data` consumers use conflicting positional layouts; several functions depend on fixed column indexes and inconsistent sheet-name casing. | Do not guess or rewrite mappings. Confirm headers and sample rows in a read-only copy, then add explicit schema-based handling. |
 | Medium | Duplicate `onOpen` and other global function declarations remain; Apps Script’s last declaration wins. Duplicate IDs and repeated inline functions exist in `moshi` and other pages. | Addressed only confirmed contract collisions. Broader consolidation requires rendered DOM and caller regression coverage. |
 | Medium / security | Some pages render sheet-derived values via `innerHTML`; potential XSS depends on the source values and exact sink. | Perform a sink-by-sink escaping review and test hostile sample values in a copied workbook. No blanket escaping rewrite was made because it can alter rendering contracts. |
@@ -79,7 +79,7 @@ Unchanged complete page files are also included: `daily_summary.html`, `weekly_t
 - **Apps Script deployment / production permissions:** NOT TESTED.
 - **Performance measurements:** NOT AVAILABLE; no timing or spreadsheet call metrics were fabricated.
 
-Known remaining concerns: server catch blocks in legacy endpoints can return detailed errors; duplicate globals/IDs; sheet schema ambiguity; XSS sink audit; login rate limiting; no live testing. A successful parse does not establish runtime correctness.
+Known remaining concerns: server catch blocks in legacy endpoints can return detailed errors; duplicate globals/IDs; sheet schema ambiguity; XSS sink audit; login throttling is per username only (added 2026-12-10); no live testing. A successful parse does not establish runtime correctness.
 
 ## Output 5 — Deployment and rollback guide
 
