@@ -727,7 +727,9 @@
       const wb = XLSX.utils.book_new();
       const period = document.getElementById('month-picker')?.value || new Date().toISOString().slice(0,7);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['ACE LIVE TRACKING - MC MANAGEMENT REPORT'], ['Period', period], ['Report date', new Date().toLocaleDateString('th-TH')], ['Rows', Math.max(0, table.rows.length - 1)]]), 'Summary');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.table_to_sheet(table), 'Detailed MC');
+      const matrix = Array.from(table.rows).map(row => Array.from(row.cells).map(cell => String(cell.textContent || '').trim()));
+      const detailRows = typeof window.aceReportMatrixForExcel_ === 'function' ? window.aceReportMatrixForExcel_(matrix) : matrix;
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detailRows), 'Detailed MC');
       XLSX.writeFile(wb, `ACE_MC_Report_${String(period).replace(/[^\w-]+/g,'_')}.xlsx`);
     }
 
