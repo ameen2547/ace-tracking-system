@@ -917,7 +917,7 @@ function fetchWeeklyDashboardData() {
     google.script.run
       .withSuccessHandler(onWeeklyDataReceived)
       .withFailureHandler(handleBackendError)
-      .getWeeklyStatsSummary(sheetName, weekNumber);
+      .getWeeklyStatsSummary(sheetName, weekNumber, 'ALL');
   } else {
     setTimeout(() => {
       const mockRes = getMockWeeklyData(weekNumber);
