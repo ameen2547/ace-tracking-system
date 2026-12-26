@@ -6,21 +6,21 @@
     <title>ACE Tracking — VJ Bonus System</title>
 
     <!-- Tailwind CSS & FontAwesome Icons -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
       body { font-family: 'Prompt', sans-serif; }
-      .tier-badge-0 { background-color: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
-      .tier-badge-1 { background-color: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
-      .tier-badge-2 { background-color: #dcfce7; color: #166534; border: 1px solid #86efac; }
-      .tier-badge-3 { background-color: #fef3c7; color: #92400e; border: 1px solid #fde047; }
-      .tier-badge-4 { background-color: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
+      .tier-badge-0 { background-color: rgba(148,163,184,.12); color: #cbd5e1; border: 1px solid rgba(148,163,184,.25); }
+      .tier-badge-1 { background-color: rgba(59,130,246,.15); color: #93c5fd; border: 1px solid rgba(59,130,246,.35); }
+      .tier-badge-2 { background-color: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); }
+      .tier-badge-3 { background-color: rgba(245,158,11,.15); color: #fcd34d; border: 1px solid rgba(245,158,11,.35); }
+      .tier-badge-4 { background-color: rgba(168,85,247,.15); color: #d8b4fe; border: 1px solid rgba(168,85,247,.35); }
       .tier-badge-max { background-image: linear-gradient(135deg, #ec4899, #8b5cf6); color: #ffffff; }
+      [class*="tier-badge-"] { white-space: nowrap; }
     </style>
   <?!= include('auth_gate'); ?>
-  </head>
+  <?!= include('ace_tailwind'); ?>
+<?!= include('ace_theme'); ?>
+</head>
 
   <body class="bg-slate-900 text-slate-100 min-h-screen pb-12">
 

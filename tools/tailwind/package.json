@@ -1,0 +1,6 @@
+{
+  "name": "ace-tailwind-build",
+  "private": true,
+  "scripts": { "build": "sh build.sh" },
+  "devDependencies": { "tailwindcss": "3.4.17" }
+}

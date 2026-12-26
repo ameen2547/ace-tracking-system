@@ -1,0 +1,180 @@
+<!--
+  ACE design system (shared by every page, included right after ace_tailwind).
+  - Design tokens live in CSS variables below. To change the look of the whole
+    system (colours, radius, font), edit the tokens here only.
+  - data-theme on <html> selects the palette. "dark" is the default; a "light"
+    palette can be added as another [data-theme="light"] block.
+  - window.aceToast_(message, type) shows a non-blocking notification and
+    replaces window.alert so messages never freeze the page.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script>
+  (function () {
+    var theme = 'dark';
+    try { theme = localStorage.getItem('ACE_THEME') || theme; } catch (e) {}
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
+<style>
+  :root {
+    --ace-font: 'Prompt', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --ace-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+    --ace-radius-sm: 10px;
+    --ace-radius: 16px;
+    --ace-radius-lg: 22px;
+    --ace-sidebar-w: 16rem;
+    --ace-sidebar-w-collapsed: 4.75rem;
+    --ace-ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+    --ace-bg: #070b17;
+    --ace-bg-grad:
+      radial-gradient(1100px 520px at 0% -10%, rgba(99, 102, 241, .16), transparent 60%),
+      radial-gradient(900px 480px at 100% 0%, rgba(236, 72, 153, .08), transparent 60%),
+      #070b17;
+    --ace-surface: #0e1528;
+    --ace-surface-2: #131c33;
+    --ace-surface-3: #1a2440;
+    --ace-border: rgba(148, 163, 184, .14);
+    --ace-border-strong: rgba(148, 163, 184, .26);
+    --ace-text: #e7eaf3;
+    --ace-text-strong: #ffffff;
+    --ace-muted: #94a3b8;
+    --ace-subtle: #64748b;
+    --ace-primary: #6366f1;
+    --ace-primary-strong: #4f46e5;
+    --ace-primary-soft: rgba(99, 102, 241, .16);
+    --ace-accent: #f5b544;
+    --ace-accent-soft: rgba(245, 181, 68, .14);
+    --ace-success: #10b981;
+    --ace-warning: #f59e0b;
+    --ace-danger: #f43f5e;
+    --ace-info: #22d3ee;
+    --ace-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 32px rgba(0, 0, 0, .28);
+    --ace-shadow-lg: 0 24px 64px rgba(0, 0, 0, .45);
+    --ace-focus: 0 0 0 3px rgba(129, 140, 248, .55);
+  }
+
+  /* ---------- Base ---------- */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body, button, input, select, textarea { font-family: var(--ace-font); }
+  body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+  /* Numbers line up in tables and KPI cards. */
+  table, .ace-num, [class*="text-2xl"], [class*="text-3xl"], [class*="text-4xl"] { font-variant-numeric: tabular-nums; }
+  ::selection { background: rgba(99, 102, 241, .45); color: #fff; }
+  :focus-visible { outline: none; box-shadow: var(--ace-focus); border-radius: 8px; }
+  * { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, .35) transparent; }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .28); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+  *::-webkit-scrollbar-thumb:hover { background-color: rgba(148, 163, 184, .45); }
+  *::-webkit-scrollbar-track { background: transparent; }
+  /* Grid/flex children may shrink, so wide tables scroll inside their card instead of overflowing the page. */
+  .grid > * { min-width: 0; }
+  img { text-indent: -9999px; } /* hide broken-image alt text spilling out of avatars */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
+
+  /* ---------- Components (opt-in classes) ---------- */
+  .ace-card { background: var(--ace-surface); border: 1px solid var(--ace-border); border-radius: var(--ace-radius); box-shadow: var(--ace-shadow); }
+  .ace-card-pad { padding: 1.25rem; }
+  .ace-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 40px; padding: .55rem 1rem; border-radius: 12px; border: 1px solid var(--ace-border-strong); background: var(--ace-surface-2); color: var(--ace-text); font-weight: 600; font-size: .875rem; cursor: pointer; transition: background .15s var(--ace-ease), border-color .15s var(--ace-ease), transform .15s var(--ace-ease); }
+  .ace-btn:hover { background: var(--ace-surface-3); border-color: var(--ace-primary); }
+  .ace-btn:active { transform: translateY(1px); }
+  .ace-btn-primary { background: linear-gradient(135deg, var(--ace-primary), #7c3aed); border-color: transparent; color: #fff; box-shadow: 0 8px 20px rgba(79, 70, 229, .35); }
+  .ace-btn-primary:hover { filter: brightness(1.08); border-color: transparent; }
+  .ace-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .6rem; border-radius: 999px; background: var(--ace-primary-soft); color: #c7d2fe; font-size: .72rem; font-weight: 700; }
+  .ace-muted { color: var(--ace-muted); }
+  .ace-skeleton { position: relative; overflow: hidden; background: var(--ace-surface-2); border-radius: 10px; min-height: 1em; }
+  .ace-skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .06), transparent); animation: ace-shimmer 1.3s infinite; }
+  @keyframes ace-shimmer { to { transform: translateX(100%); } }
+  .ace-empty { display: grid; place-items: center; gap: .5rem; padding: 2.5rem 1rem; color: var(--ace-muted); text-align: center; font-size: .9rem; }
+  .ace-empty i { font-size: 1.75rem; color: var(--ace-subtle); }
+
+  /* ---------- Toasts ---------- */
+  #ace-toast-stack { position: fixed; z-index: 2147483200; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
+  .ace-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border-radius: 14px; background: rgba(15, 22, 41, .96); border: 1px solid var(--ace-border-strong); color: var(--ace-text); box-shadow: var(--ace-shadow-lg); font: 500 14px/1.45 var(--ace-font); backdrop-filter: blur(10px); animation: ace-toast-in .22s var(--ace-ease); }
+  .ace-toast.is-leaving { animation: ace-toast-out .18s ease forwards; }
+  .ace-toast-icon { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: 13px; color: #fff; background: var(--ace-primary); }
+  .ace-toast[data-type="success"] .ace-toast-icon { background: var(--ace-success); }
+  .ace-toast[data-type="error"] .ace-toast-icon { background: var(--ace-danger); }
+  .ace-toast[data-type="warning"] .ace-toast-icon { background: var(--ace-warning); }
+  .ace-toast-body { flex: 1; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; padding-top: 2px; }
+  .ace-toast-close { flex: none; border: 0; background: transparent; color: var(--ace-muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+  .ace-toast-close:hover { color: #fff; }
+  @keyframes ace-toast-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes ace-toast-out { to { opacity: 0; transform: translateY(6px); } }
+  /* Leave room for the floating mobile menu button of the shared sidebar. */
+  @media (max-width: 1023px) { body.ace-sidebar-active { padding-top: calc(62px + env(safe-area-inset-top)) !important; } }
+  @media (max-width: 640px) { #ace-toast-stack { left: 16px; right: 16px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom)); } }
+</style>
+<script>
+  // HTML-escape helper for values put into innerHTML templates.
+  window.aceEsc_ = function (value) {
+    return String(value === undefined || value === null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  };
+  (function () {
+    function stack_() {
+      var el = document.getElementById('ace-toast-stack');
+      if (!el && document.body) {
+        el = document.createElement('div');
+        el.id = 'ace-toast-stack';
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+      }
+      return el;
+    }
+    function guessType_(text) {
+      if (/สำเร็จ|เรียบร้อย|บันทึกแล้ว|success|saved|完成|成功/i.test(text)) return 'success';
+      if (/ไม่สำเร็จ|ผิดพลาด|ล้มเหลว|ไม่พบ|ไม่สามารถ|error|failed|错误|失败/i.test(text)) return 'error';
+      if (/กรุณา|โปรด|ยังไม่|please|warning|请/i.test(text)) return 'warning';
+      return 'info';
+    }
+    var ICONS = { success: 'fa-check', error: 'fa-xmark', warning: 'fa-exclamation', info: 'fa-info' };
+    window.aceToast_ = function (message, type, options) {
+      var text = String(message === undefined || message === null ? '' : message);
+      var kind = type || guessType_(text);
+      var stack = stack_();
+      if (!stack) { document.addEventListener('DOMContentLoaded', function () { window.aceToast_(message, type, options); }, { once: true }); return; }
+      var toast = document.createElement('div');
+      toast.className = 'ace-toast';
+      toast.setAttribute('data-type', kind);
+      var icon = document.createElement('span');
+      icon.className = 'ace-toast-icon';
+      icon.innerHTML = '<i class="fa-solid ' + (ICONS[kind] || ICONS.info) + '"></i>';
+      var body = document.createElement('div');
+      body.className = 'ace-toast-body';
+      body.textContent = text;
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'ace-toast-close';
+      close.setAttribute('aria-label', 'ปิด');
+      close.textContent = '×';
+      toast.append(icon, body, close);
+      stack.appendChild(toast);
+      var remove = function () {
+        if (!toast.isConnected) return;
+        toast.classList.add('is-leaving');
+        setTimeout(function () { toast.remove(); }, 200);
+      };
+      close.addEventListener('click', remove);
+      var ms = (options && options.duration) || Math.min(9000, 3200 + text.length * 45);
+      setTimeout(remove, kind === 'error' ? ms + 2000 : ms);
+      return toast;
+    };
+    // Non-blocking replacement for alert(); confirm()/prompt() stay native.
+    window.aceNativeAlert_ = window.alert;
+    window.alert = function (message) { window.aceToast_(message); };
+    window.aceSetTheme_ = function (theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      try { localStorage.setItem('ACE_THEME', theme); } catch (e) {}
+    };
+  })();
+</script>
