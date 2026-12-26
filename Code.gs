@@ -27,6 +27,9 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
+  // ACE CENTRAL: เปิดจาก ACE WORK พร้อมตั๋ว ?sso= (WorkSso.gs)
+  aceWorkSsoStart_(e && e.parameter ? e.parameter.sso : '');
+
   // 2. Routing สำหรับ TV Monitor Dashboard (?page=tv หรือ ?page=view_data)
   if (page === 'tv' || page === 'view_data' || page === 'viewdata') {
     return HtmlService.createTemplateFromFile('view_data')
@@ -2668,7 +2671,9 @@ function onOpen() {
  * ฟังก์ชัน Helper สำหรับดึงไฟล์ HTML/CSS/JS แยก (ถ้ามีการใช้ <?!= include('FileName'); ?>)
  */
 function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+  const html = HtmlService.createHtmlOutputFromFile(filename).getContent();
+  // ACE CENTRAL: the ACE WORK sign-in result goes in front of the shared login gate (WorkSso.gs).
+  return filename === 'auth_gate' ? aceWorkSsoScript_() + html : html;
 }
 
 
