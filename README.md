@@ -8,6 +8,7 @@ This bundle maps the supplied source exports into Google Apps Script filenames a
 
 - `Code.gs` — backend, routing, Sheet access and server functions
 - `auth_gate.html` — shared required login gate and sidebar navigation for standalone dashboard routes.
+- `WorkSso.gs`, `work_sso.html` — ACE CENTRAL: sign in from ACE WORK ATTENDANCE without typing the passcode again (`?sso=` ticket). See `docs/WORK_SSO.md`.
 - `KPI_Targets_import.tsv` — supplied September and October 2026 VJ diamond targets, arranged for the `KPI_Targets` sheet.
 - `moshi.html` — default main dashboard
 - `view_data.html` — TV dashboard (`?page=tv`, `view_data`, or `viewdata`)

@@ -1,0 +1,65 @@
+<!-- ACE CENTRAL: เข้าระบบต่อจาก ACE WORK (?sso=) ดู docs/WORK_SSO.md. WorkSso.gs ใส่ไฟล์นี้ไว้หน้า auth_gate เฉพาะเมื่อลิงก์มีตั๋ว -->
+<script>
+(function () {
+  var SESSION_KEY = 'ACE_ADMIN_SESSION_TOKEN';
+  var sso = window.ACE_WORK_SSO_ || {};
+  var stored = function () { try { return sessionStorage.getItem(SESSION_KEY) || ''; } catch (error) { return ''; } };
+  // Signed in: hand the session to the page before it starts, the same as returning to an open tab.
+  if (sso.status === 'SIGNED_IN' && sso.token) {
+    try { sessionStorage.setItem(SESSION_KEY, sso.token); } catch (error) {}
+    return;
+  }
+  // A reload of the same link: the ticket is used up, but this tab is already signed in.
+  if (sso.status === 'ERROR' && stored()) return;
+  if (sso.status !== 'ERROR' && sso.status !== 'LINK') return;
+
+  var box = null, text = null, ok = null, watching = 0;
+  function panel(message, okText, onOk) {
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ace-work-sso';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-live', 'polite');
+      box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147483100;max-width:460px;margin:0 auto;padding:16px;border-radius:18px;background:#fff;color:#0f172a;border:1px solid #c7d2fe;box-shadow:0 18px 50px rgba(15,23,42,.35);font:14px/1.6 Arial,sans-serif';
+      box.innerHTML = '<p style="margin:0;font-weight:700"></p><div style="display:flex;gap:8px;margin-top:12px"><button type="button" data-ok style="flex:1;min-height:44px;border:0;border-radius:12px;background:#4f46e5;color:#fff;font-weight:800;cursor:pointer"></button><button type="button" data-close style="min-height:44px;padding:0 16px;border:1px solid #c7d2fe;border-radius:12px;background:#fff;color:#3730a3;font-weight:700;cursor:pointer">ปิด</button></div>';
+      document.body.appendChild(box);
+      text = box.querySelector('p');
+      ok = box.querySelector('[data-ok]');
+      box.querySelector('[data-close]').onclick = close;
+    }
+    box.style.display = 'block';
+    text.textContent = message;
+    ok.style.display = okText ? '' : 'none';
+    ok.textContent = okText || '';
+    ok.disabled = false;
+    ok.onclick = onOk || null;
+  }
+  function close() { window.clearInterval(watching); if (box) box.style.display = 'none'; }
+
+  // First time: the owner signs in to ACE Tracking as usual, then confirms the link (so nobody can link someone else's account by sending a link).
+  function waitToLink() {
+    panel('เชื่อมกับ ACE WORK ครั้งแรก: เข้าสู่ระบบด้วยบัญชี ACE Tracking ของคุณตามปกติ 1 ครั้ง');
+    var until = Date.now() + 9 * 60 * 1000;
+    watching = window.setInterval(function () {
+      if (Date.now() > until) { close(); return; }
+      var token = stored();
+      if (!token) return;
+      window.clearInterval(watching);
+      panel('เชื่อมบัญชี ACE Tracking ที่เพิ่งเข้าสู่ระบบ กับบัญชี ACE WORK "' + (sso.workName || '') + '" ไหม? ครั้งต่อไปเปิดจาก ACE WORK ได้โดยไม่ต้องใส่รหัสผ่าน ถ้าไม่ใช่บัญชีของคุณ ให้กดปิด', 'ใช่ เชื่อมบัญชี', function () {
+        ok.disabled = true;
+        google.script.run
+          .withSuccessHandler(function (res) { panel((res && res.message) || 'ไม่ได้รับคำตอบจากระบบ'); })
+          .withFailureHandler(function (err) { panel('เชื่อมบัญชีไม่สำเร็จ: ' + ((err && err.message) || err)); })
+          .linkWorkAccount(sso.linkToken, token);
+      });
+    }, 500);
+  }
+
+  function start() {
+    if (sso.status === 'LINK') waitToLink();
+    else panel(sso.message || 'เข้าระบบจาก ACE WORK ไม่สำเร็จ กรุณาเข้าสู่ระบบตามปกติ');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+})();
+</script>
